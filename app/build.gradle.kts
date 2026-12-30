@@ -129,4 +129,5 @@ dependencies {
     testImplementation(libs.kotlin.test)
     testImplementation(libs.androidx.test.core)
     implementation("androidx.databinding:viewbinding:8.7.3")
+    implementation("androidx.core:core-splashscreen:1.0.1")
 }

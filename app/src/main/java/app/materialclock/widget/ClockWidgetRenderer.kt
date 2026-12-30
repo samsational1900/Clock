@@ -12,7 +12,7 @@ import android.util.SizeF
 import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
-import app.materialclock.MainActivity
+import app.materialclock.ui.MainActivity
 import app.materialclock.R
 import app.materialclock.data.ClockStore
 import app.materialclock.data.DateMode

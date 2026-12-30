@@ -24,11 +24,7 @@
     {
       "name": "core-java",
       "bootClasspath": [
-<<<<<<< HEAD
-        "/storage/emulated/0/Android/data/com.tyron.code/files/codeassist/projects/clock-2/.platform/caches/core-platform/core-java-10417160-v1-a1.jar",
-=======
-        "/storage/emulated/0/Android/data/com.tyron.code/files/codeassist/projects/clock/.platform/caches/core-platform/core-java-10417160-v1-a1.jar",
->>>>>>> branch 'master' of https://github.com/samsational1900/Clock.git
+        "/storage/emulated/0/Android/data/com.tyron.code/files/codeassist/.platform/caches/core-platform/core-java-10417160-v1-a1.jar",
         "/storage/emulated/0/Android/data/com.tyron.code/files/codeassist/core-lambda-stubs.jar",
         "/data/user/0/com.tyron.code/cache/codeassist-swing-api/swing-api-stubs.jar"
       ],

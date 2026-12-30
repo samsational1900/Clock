@@ -5,10 +5,17 @@
       this exists only so the window before the first frame is not white-on-dark.
       Edge-to-edge is enabled in code via enableEdgeToEdge().
     -->
-    <style name="Theme.MaterialClock" parent="android:Theme.Material.NoActionBar">
+    <style name="Theme.Clock" parent="android:Theme.Material.NoActionBar">
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowBackground">?android:attr/colorBackground</item>
         <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+    </style>
+
+    <!-- AndroidX SplashScreen theme used only while MainActivity starts. -->
+    <style name="Theme.Clock.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">?android:attr/colorBackground</item>
+        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
+        <item name="postSplashScreenTheme">@style/Theme.Clock</item>
     </style>
 </resources>

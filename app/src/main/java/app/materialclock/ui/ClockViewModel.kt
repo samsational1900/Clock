@@ -2,37 +2,26 @@ package app.materialclock.ui
 
 import android.app.Application
 import android.os.SystemClock
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.State
-import androidx.compose.runtime.produceState
-import androidx.compose.runtime.withFrameMillis
+import androidx.compose.runtime.*
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.materialclock.alarm.AlarmScheduler
 import app.materialclock.alarm.AlarmService
 import app.materialclock.alarm.Notifications
 import app.materialclock.alarm.TimerScheduler
-import app.materialclock.core.Alarm
-import app.materialclock.core.ClockTimer
-import app.materialclock.core.Lap
-import app.materialclock.core.Stopwatch
-import app.materialclock.core.TimerState
-import app.materialclock.core.WorldCity
+import app.materialclock.core.*
 import app.materialclock.data.ClockSettings
 import app.materialclock.data.ClockStore
+import java.time.DayOfWeek
+import java.time.Duration
+import java.time.LocalTime
+import java.time.ZoneId
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import java.time.DayOfWeek
-import java.time.Duration
-import java.time.LocalTime
-import java.time.ZoneId
 
 /**
  * A frame-paced clock, for anything that has to look continuous.
@@ -44,12 +33,12 @@ import java.time.ZoneId
  */
 @Composable
 fun rememberElapsedTicker(active: Boolean = true): State<Long> =
-    produceState(initialValue = SystemClock.elapsedRealtime(), active) {
-        while (active) {
-            withFrameMillis { }
-            value = SystemClock.elapsedRealtime()
-        }
+produceState(initialValue = SystemClock.elapsedRealtime(), active) {
+    while (active) {
+        withFrameMillis { }
+        value = SystemClock.elapsedRealtime()
     }
+}
 
 /**
  * A wall-clock ticker at [periodMillis].
@@ -60,13 +49,13 @@ fun rememberElapsedTicker(active: Boolean = true): State<Long> =
  */
 @Composable
 fun rememberWallTicker(periodMillis: Long = 1000L): State<Long> =
-    produceState(initialValue = System.currentTimeMillis(), periodMillis) {
-        while (true) {
-            val now = System.currentTimeMillis()
-            value = now
-            delay(periodMillis - (now % periodMillis))
-        }
+produceState(initialValue = System.currentTimeMillis(), periodMillis) {
+    while (true) {
+        val now = System.currentTimeMillis()
+        value = now
+        delay(periodMillis - (now % periodMillis))
     }
+}
 
 /**
  * The whole app's state, read from and written to [ClockStore].
@@ -86,15 +75,15 @@ class ClockViewModel(app: Application) : AndroidViewModel(app) {
     private val ctx get() = getApplication<Application>()
 
     val settings: StateFlow<ClockSettings> =
-        store.settings.stateIn(viewModelScope, SharingStarted.Eagerly, ClockSettings())
+    store.settings.stateIn(viewModelScope, SharingStarted.Eagerly, ClockSettings())
     val alarms: StateFlow<List<Alarm>> =
-        store.alarms.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    store.alarms.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val cities: StateFlow<List<WorldCity>> =
-        store.cities.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    store.cities.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val timer: StateFlow<ClockTimer?> =
-        store.timer.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    store.timer.stateIn(viewModelScope, SharingStarted.Eagerly, null)
     val stopwatch: StateFlow<Stopwatch> =
-        store.stopwatch.stateIn(viewModelScope, SharingStarted.Eagerly, Stopwatch())
+    store.stopwatch.stateIn(viewModelScope, SharingStarted.Eagerly, Stopwatch())
 
     val homeZone: ZoneId = ZoneId.systemDefault()
 
@@ -169,15 +158,15 @@ class ClockViewModel(app: Application) : AndroidViewModel(app) {
      * half-typed duration is not state worth surviving a reboot.
      */
     var timerDigits: String by mutableStateOf("")
-        private set
+    private set
 
     val draftDuration: Duration
-        get() {
-            val d = timerDigits.padStart(6, '0')
-            return Duration.ofHours(d.substring(0, 2).toLong())
-                .plusMinutes(d.substring(2, 4).toLong())
-                .plusSeconds(d.substring(4, 6).toLong())
-        }
+    get() {
+        val d = timerDigits.padStart(6, '0')
+        return Duration.ofHours(d.substring(0, 2).toLong())
+        .plusMinutes(d.substring(2, 4).toLong())
+        .plusSeconds(d.substring(4, 6).toLong())
+    }
 
     fun pressDigit(c: Char) {
         if (timerDigits.length >= 6) return

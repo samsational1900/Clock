@@ -10,7 +10,7 @@ import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.getSystemService
-import app.materialclock.MainActivity
+import app.materialclock.ui.MainActivity
 import app.materialclock.R
 import app.materialclock.core.ClockTimer
 import app.materialclock.core.Stopwatch
