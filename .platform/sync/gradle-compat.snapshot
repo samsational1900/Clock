@@ -1,0 +1,18 @@
+M	app
+D	app	bom	androidx.compose:compose-bom-alpha:2026.07.01	IMPLEMENTATION	
+D	app	lib	androidx.compose.material3:material3:1.5.0-alpha25	IMPLEMENTATION	
+D	app	lib	androidx.compose.ui:ui	IMPLEMENTATION	
+D	app	lib	androidx.compose.ui:ui-text	IMPLEMENTATION	
+D	app	lib	androidx.compose.ui:ui-tooling-preview	IMPLEMENTATION	
+D	app	lib	androidx.compose.material:material-icons-extended:1.7.8	IMPLEMENTATION	
+D	app	lib	androidx.core:core-ktx:1.19.0	IMPLEMENTATION	
+D	app	lib	androidx.activity:activity-compose:1.13.0	IMPLEMENTATION	
+D	app	lib	androidx.lifecycle:lifecycle-viewmodel-compose:2.11.0	IMPLEMENTATION	
+D	app	lib	androidx.lifecycle:lifecycle-runtime-compose:2.11.0	IMPLEMENTATION	
+D	app	lib	androidx.datastore:datastore-preferences:1.2.1	IMPLEMENTATION	
+D	app	lib	androidx.graphics:graphics-shapes:1.0.1	IMPLEMENTATION	
+D	app	lib	androidx.compose.ui:ui-tooling	IMPLEMENTATION	debug
+D	app	lib	junit:junit:4.13.2	TEST_IMPLEMENTATION	
+D	app	lib	org.jetbrains.kotlin:kotlin-test:2.4.0	TEST_IMPLEMENTATION	
+D	app	lib	androidx.test:core:1.7.0	TEST_IMPLEMENTATION	
+D	app	lib	org.jetbrains.kotlin:kotlin-test-junit:2.4.0	TEST_IMPLEMENTATION	

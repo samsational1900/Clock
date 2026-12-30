@@ -128,4 +128,5 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.kotlin.test)
     testImplementation(libs.androidx.test.core)
+    implementation("androidx.databinding:viewbinding:8.7.3")
 }

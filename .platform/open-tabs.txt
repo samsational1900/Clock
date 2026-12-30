@@ -1,0 +1,4 @@
+#v2
+1
+/storage/emulated/0/Android/data/com.tyron.code/files/codeassist/projects/clock/app/src/main/java/app/materialclock/alarm/TimerScheduler.kt	0	0	text
+/storage/emulated/0/Android/data/com.tyron.code/files/codeassist/projects/clock/app/src/main/java/app/materialclock/alarm/AlarmService.kt	0	48	text
