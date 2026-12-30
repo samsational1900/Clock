@@ -9,6 +9,10 @@ app|androidx.compose.ui:ui-tooling-preview|
 app|androidx.compose.ui:ui-tooling|debug
 app|androidx.compose.ui:ui|
 app|androidx.core:core-ktx:1.19.0|
+<<<<<<< HEAD
+=======
+app|androidx.databinding:viewbinding:8.7.3|
+>>>>>>> branch 'master' of https://github.com/samsational1900/Clock.git
 app|androidx.datastore:datastore-preferences:1.2.1|
 app|androidx.graphics:graphics-shapes:1.0.1|
 app|androidx.lifecycle:lifecycle-runtime-compose:2.11.0|

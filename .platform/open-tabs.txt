@@ -1,3 +1,9 @@
 #v2
+<<<<<<< HEAD
 0
 /storage/emulated/0/Android/data/com.tyron.code/files/codeassist/projects/clock-2/app/src/main/java/app/materialclock/MainActivity.kt	0	0	text
+=======
+1
+/storage/emulated/0/Android/data/com.tyron.code/files/codeassist/projects/clock/app/src/main/java/app/materialclock/alarm/TimerScheduler.kt	0	0	text
+/storage/emulated/0/Android/data/com.tyron.code/files/codeassist/projects/clock/app/src/main/java/app/materialclock/alarm/AlarmService.kt	0	48	text
+>>>>>>> branch 'master' of https://github.com/samsational1900/Clock.git

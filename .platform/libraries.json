@@ -196,6 +196,19 @@
       "sources": []
     },
     {
+<<<<<<< HEAD
+=======
+      "name": "androidx.databinding:viewbinding:8.7.3@module:app",
+      "kind": "AAR",
+      "classes": [
+        "/storage/emulated/0/Android/data/com.tyron.code/files/codeassist/.platform/caches/resolved-deps/androidx/databinding/viewbinding/8.7.3/viewbinding-8.7.3-exploded/classes.jar"
+      ],
+      "sources": [
+        "/storage/emulated/0/Android/data/com.tyron.code/files/codeassist/.platform/caches/resolved-deps/androidx/databinding/viewbinding/8.7.3/viewbinding-8.7.3-sources.jar"
+      ]
+    },
+    {
+>>>>>>> branch 'master' of https://github.com/samsational1900/Clock.git
       "name": "androidx.datastore:datastore-preferences:1.2.1@module:app",
       "kind": "AAR",
       "classes": [
