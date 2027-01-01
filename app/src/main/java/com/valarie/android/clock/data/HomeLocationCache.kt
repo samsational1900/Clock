@@ -1,10 +1,13 @@
 package com.valarie.android.clock.data
 
 import android.content.Context
+import java.time.ZoneId
+import java.util.Locale
+import java.util.TimeZone
 
 /**
- * Last reverse-geocoded home place. The timezone is not a city: many different cities share
- * Africa/Lagos, for example. Keep the last real place so the home clock stays meaningful offline.
+ * Last reverse-geocoded home place. Keep the last real place so the home clock stays meaningful
+ * offline; when it has never been resolved, use the device timezone as a useful local fallback.
  */
 internal data class HomeLocationPlace(
     val city: String,
@@ -30,5 +33,20 @@ internal object HomeLocationCache {
             .putString(KEY_CITY, place.city)
             .putString(KEY_REGION, place.region)
             .apply()
+    }
+
+    /** Turn Africa/Lagos into Lagos when GPS or network location is unavailable. */
+    fun fromTimeZone(zone: ZoneId): HomeLocationPlace {
+        val parts = zone.id.split('/')
+        val city = parts.lastOrNull()
+            ?.replace('_', ' ')
+            ?.takeIf(String::isNotBlank)
+            ?: zone.id
+        val region = TimeZone.getTimeZone(zone.id)
+            .getDisplayName(false, TimeZone.LONG, Locale.getDefault())
+            .takeIf(String::isNotBlank)
+            ?: parts.dropLast(1).joinToString(" · ").replace('_', ' ')
+                .ifBlank { "Local time zone" }
+        return HomeLocationPlace(city = city, region = region)
     }
 }

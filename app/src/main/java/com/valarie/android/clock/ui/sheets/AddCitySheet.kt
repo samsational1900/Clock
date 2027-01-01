@@ -62,7 +62,9 @@ fun AddCitySheet(
     val query = queryState.text.toString()
     val uses24Hour = rememberDeviceUses24HourFormat()
     val context = LocalContext.current
-    val currentPlace = remember(context) { HomeLocationCache.read(context) }
+    val currentPlace = remember(context, home) {
+        HomeLocationCache.read(context) ?: HomeLocationCache.fromTimeZone(home)
+    }
     // The home timezone is always present in the world clock but is not stored in [existing].
     // Exclude it alongside saved cities so it cannot be added a second time.
     val taken = remember(existing, home) {
@@ -107,7 +109,7 @@ fun AddCitySheet(
                 item(key = "current_location") {
                     ListItem(
                         supportingContent = {
-                            Text(currentPlace?.region?.takeIf(String::isNotBlank) ?: "Your current location")
+                            Text(currentPlace.region)
                         },
                         trailingContent = {
                             Text(
@@ -118,7 +120,7 @@ fun AddCitySheet(
                         },
                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                     ) {
-                        Text(currentPlace?.city ?: "Current location")
+                        Text(currentPlace.city)
                     }
                 }
                 items(results, key = { it.zone.id }) { city ->

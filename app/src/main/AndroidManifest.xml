@@ -4,8 +4,8 @@
     tools:replace="android:versionName">
 
     <!--
-      Nothing here reaches the network, and there is no INTERNET permission: everything the app
-      shows it computes locally from the platform's clock and tz database.
+      The World Clock can fetch optional weather and use foreground location to resolve a home
+      city. If weather or location is unavailable, it uses local timezone and cached place data.
 
       USE_EXACT_ALARM rather than a runtime prompt. It is install-granted, and it is granted
       specifically to apps whose *core function* is an alarm clock or calendar, which this one is.
@@ -15,6 +15,9 @@
     -->
     <!-- Live weather readout and optional foreground World Clock location lookup. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Fine access is required by the World Clock. Coarse is declared only because Android 12+
+         requires both declarations for its precise-location permission dialog; coarse-only grants
+         are ignored by the app and use the timezone fallback instead. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
 

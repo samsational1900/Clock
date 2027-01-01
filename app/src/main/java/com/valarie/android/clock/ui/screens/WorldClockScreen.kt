@@ -118,9 +118,9 @@ private fun rememberHomeLocationPlace(active: Boolean): HomeLocationPlace? {
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
     ) { result ->
-        hasLocationPermission =
-        result[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
-        result[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+        // Precise access is required. If the user grants approximate-only access, keep the
+        // timezone-based home place instead of treating it as a GPS-quality location.
+        hasLocationPermission = result[Manifest.permission.ACCESS_FINE_LOCATION] == true
     }
 
     LaunchedEffect(active, locationEnabled, hasLocationPermission, permissionRequested) {
@@ -220,11 +220,7 @@ private fun isDeviceLocationEnabled(locationManager: LocationManager): Boolean =
 runCatching { LocationManagerCompat.isLocationEnabled(locationManager) }.getOrDefault(false)
 
 private fun hasWorldClockLocationPermission(context: Context): Boolean =
-hasFineWorldClockLocationPermission(context) ||
-ContextCompat.checkSelfPermission(
-    context,
-    Manifest.permission.ACCESS_COARSE_LOCATION,
-) == PackageManager.PERMISSION_GRANTED
+hasFineWorldClockLocationPermission(context)
 
 private fun hasFineWorldClockLocationPermission(context: Context): Boolean =
 ContextCompat.checkSelfPermission(
@@ -267,12 +263,13 @@ fun WorldClockScreen(
     val collapseState = remember { mutableFloatStateOf(0f) }
     val gpsPlace = rememberHomeLocationPlace(isActive)
     val homeCity = remember(home, gpsPlace) {
+        val fallback = HomeLocationCache.fromTimeZone(home)
         WorldCity(
             zone = home,
-            // A timezone is not a reliable city name. Keep a real reverse-geocoded location
-            // offline, and avoid claiming the user is in whichever city names the timezone.
-            city = gpsPlace?.city ?: "Current location",
-            region = gpsPlace?.region.orEmpty(),
+            // Keep a cached reverse-geocoded place offline. If no location has ever resolved,
+            // use the device timezone's city instead of the unhelpful "Current location" label.
+            city = gpsPlace?.city ?: fallback.city,
+            region = gpsPlace?.region?.takeIf(String::isNotBlank) ?: fallback.region,
         )
     }
     val displayCities = remember(cities, home, homeCity) {
@@ -440,7 +437,6 @@ fun WorldClockScreen(
                             city = city,
                             isHome = index == 0,
                             weather = weatherByZone[city.zone.id],
-                            weatherLoaded = city.zone.id in loadedWeatherZones,
                             home = home,
                             nowUtcMillis = nowUtcMillis,
                             use24h = use24h,
@@ -766,7 +762,6 @@ private fun CityRow(
     city: WorldCity,
     isHome: Boolean,
     weather: CityWeather?,
-    weatherLoaded: Boolean,
     home: ZoneId,
     nowUtcMillis: Long,
     use24h: Boolean,
@@ -860,12 +855,15 @@ private fun CityRow(
             },
         ) {
             AnimatedContent(
-                targetState = weatherLoaded,
-                transitionSpec = { fadeIn(tween(240)) togetherWith fadeOut(tween(180)) },
-                label = "cityWeatherLoading",
+                targetState = weather != null,
+                transitionSpec = {
+                    (fadeIn(tween(260)) + slideInHorizontally(tween(260)) { -it / 8 }) togetherWith
+                        (fadeOut(tween(180)) + slideOutHorizontally(tween(180)) { it / 8 })
+                },
+                label = "cityWeatherAvailability",
                 modifier = Modifier.fillMaxSize(),
-            ) { loaded ->
-                if (loaded) {
+            ) { hasWeather ->
+                if (hasWeather && weather != null) {
                     Row(
                         modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 14.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -887,7 +885,7 @@ private fun CityRow(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
                                 AnimatedContent(
-                                    targetState = Pair(weather?.weatherCode, weather?.isDay ?: !night),
+                                    targetState = Pair(weather.weatherCode, weather.isDay),
                                     transitionSpec = { floatingVerticalSpec() },
                                     label = "weatherGlyph",
                                     modifier = Modifier.clipToBounds(),
@@ -895,14 +893,14 @@ private fun CityRow(
                                     WeatherGlyph(weather = weather, isNight = night)
                                 }
                                 FloatingText(
-                                    text = weather?.let { "${it.tempC}°C" } ?: if (night) "Night" else "Day",
+                                    text = "${weather.tempC}°C",
                                     style = MaterialTheme.typography.titleSmall.copy(
                                         color = MaterialTheme.colorScheme.onSurface,
                                     ),
                                 )
                             }
                             FloatingText(
-                                text = weather?.let { "H: ${it.highC}°C • L: ${it.lowC}°C" } ?: city.region,
+                                text = "H: ${weather.highC}°C • L: ${weather.lowC}°C",
                                 style = MaterialTheme.typography.bodySmall.copy(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 ),
@@ -946,7 +944,71 @@ private fun CityRow(
                         }
                     }
                 } else {
-                    CityRowSkeletonContent()
+                    Row(
+                        modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        // While weather is loading or unavailable, show a useful location name
+                        // centered in its side of the row. The weather values stay absent until a
+                        // successful response animates the normal weather layout into place.
+                        Column(
+                            modifier = Modifier.weight(1f).fillMaxHeight().padding(end = 12.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center,
+                        ) {
+                            FloatingText(
+                                text = city.city,
+                                style = MaterialTheme.typography.titleLarge.copy(
+                                    fontWeight = FontWeight.Medium,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                ),
+                            )
+                            if (city.region.isNotBlank()) {
+                                FloatingText(
+                                    text = city.region,
+                                    style = MaterialTheme.typography.bodySmall.copy(
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    ),
+                                )
+                            }
+                        }
+
+                        Column(
+                            horizontalAlignment = Alignment.End,
+                            verticalArrangement = Arrangement.Center,
+                        ) {
+                            Row(verticalAlignment = Alignment.Bottom) {
+                                RollingClockText(
+                                    text = clock,
+                                    style = (if (showSeconds) {
+                                            MaterialTheme.typography.headlineMedium
+                                        } else {
+                                            MaterialTheme.typography.displaySmall
+                                    }).copy(
+                                        fontFeatureSettings = "tnum",
+                                        fontWeight = FontWeight.Normal,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    ),
+                                )
+                                if (meridiem != null) {
+                                    Spacer(Modifier.width(4.dp))
+                                    FloatingText(
+                                        text = meridiem,
+                                        style = MaterialTheme.typography.labelMedium.copy(
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        ),
+                                        modifier = Modifier.padding(bottom = 6.dp),
+                                    )
+                                }
+                            }
+                            FloatingText(
+                                text = offsetCompact,
+                                style = MaterialTheme.typography.bodyMedium.copy(
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                ),
+                            )
+                        }
+                    }
                 }
             }
         }

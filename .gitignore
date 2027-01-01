@@ -1,16 +1,33 @@
-*.iml
+# Gradle and Android build output
 .gradle/
 .kotlin/
-/local.properties
-/.idea/
-.DS_Store
-/build
-build/
-/captures
-.externalNativeBuild
-.cxx
+**/build/
+.externalNativeBuild/
+.cxx/
+captures/
+*.apk
+*.aab
+*.ap_
+
+# Local machine configuration
 local.properties
 keystore.properties
 *.jks
+*.keystore
 *.p12
+
+# IDE and operating system files
+*.iml
+.idea/
+.DS_Store
+Thumbs.db
+
+# Runtime and diagnostic output
+*.log
+*.hprof
+
+# Local CodeAssist project metadata
+.platform/
+
+# Local Codex work data
 .superpowers/
