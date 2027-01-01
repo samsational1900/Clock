@@ -34,9 +34,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.valarie.android.clock.data.ClockSettings
-import com.valarie.android.clock.data.ClockStore
 import com.valarie.android.clock.ui.sheets.SILENT
 import com.valarie.android.clock.ui.theme.ClockTheme
 import kotlinx.coroutines.Dispatchers
@@ -55,11 +52,8 @@ class AlarmSoundActivity : ComponentActivity() {
         val systemDefault = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)?.toString()
         val initial = intent.getStringExtra(EXTRA_SOUND_URI)
             ?.takeUnless { sameSound(it, systemDefault) }
-        val store = ClockStore(applicationContext)
-
         setContent {
-            val settings by store.settings.collectAsStateWithLifecycle(initialValue = ClockSettings())
-            ClockTheme(settings.theme) { Screen(initial) }
+            ClockTheme { Screen(initial) }
         }
     }
 

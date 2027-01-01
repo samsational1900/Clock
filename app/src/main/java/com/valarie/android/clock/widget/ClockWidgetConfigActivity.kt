@@ -8,7 +8,6 @@ import androidx.activity.compose.setContent
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
-import com.valarie.android.clock.data.ClockSettings
 import com.valarie.android.clock.data.ClockStore
 import com.valarie.android.clock.data.WidgetConfig
 import com.valarie.android.clock.ui.theme.ClockTheme
@@ -65,14 +64,12 @@ class ClockWidgetConfigActivity : ComponentActivity() {
         val store = ClockStore(applicationContext)
 
         setContent {
-            val settings by store.settings.collectAsStateWithLifecycle(initialValue = ClockSettings())
             val existing by store.widgetConfig(appWidgetId)
                 .collectAsStateWithLifecycle(initialValue = null)
 
-            ClockTheme(settings.theme) {
+            ClockTheme {
                 WidgetConfigScreen(
                     initial = existing ?: WidgetConfig(),
-                    settings = settings,
                     isNew = existing == null,
                     onCancel = { finish() },
                     onSave = { config -> commit(appWidgetId, config) },

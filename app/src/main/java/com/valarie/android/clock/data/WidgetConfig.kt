@@ -272,7 +272,7 @@ enum class DatePosition(val label: String) {
 }
 
 enum class ColourSource(val label: String) {
-    /** Follows the app's own theme, live: change the palette in Settings and the widget follows. */
+    /** Same colours as the app: the device's theme and wallpaper. */
     FOLLOW_APP("App"),
     DYNAMIC("Wallpaper"),
     PALETTE("Palette"),

@@ -60,7 +60,6 @@ import com.valarie.android.clock.alarm.AlarmReceiver
 import com.valarie.android.clock.alarm.AlarmRingActivity
 import com.valarie.android.clock.alarm.AlarmService
 import com.valarie.android.clock.data.ClockSettings
-import com.valarie.android.clock.data.DarkMode
 import com.valarie.android.clock.data.DismissMode
 import com.valarie.android.clock.data.WeekStart
 import com.valarie.android.clock.widget.WidgetEntryPoints
@@ -229,8 +228,6 @@ private fun FullScreenIntentRow() {
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun StopwatchSettingsSheet(
-    settings: ClockSettings,
-    onChange: ((ClockSettings) -> ClockSettings) -> Unit,
     onDismiss: () -> Unit,
 ) {
     ModalBottomSheet(
@@ -239,16 +236,7 @@ fun StopwatchSettingsSheet(
         modifier = Modifier.padding(top = 80.dp),
     ) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
-            SheetTitle("Appearance")
-            ChoiceRow(
-                title = "Theme",
-                value = settings.theme.darkMode,
-                options = DarkMode.entries,
-                label = { it.label },
-                onSelect = { v -> onChange { it.copy(theme = it.theme.copy(darkMode = v)) } },
-            )
-
-            SectionLabel("Widgets")
+            SheetTitle("Widgets")
             WidgetRows()
 
             Spacer(Modifier.height(8.dp))
@@ -365,15 +353,6 @@ fun AppSettingsSheet(
     ) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
             SheetTitle("Settings & Customization")
-
-            SectionLabel("Appearance & Theme")
-            ChoiceRow(
-                title = "Theme",
-                value = settings.theme.darkMode,
-                options = DarkMode.entries,
-                label = { it.label },
-                onSelect = { v -> onChange { it.copy(theme = it.theme.copy(darkMode = v)) } },
-            )
 
             SectionLabel("Alarms & Preferences")
             NavigateRow(

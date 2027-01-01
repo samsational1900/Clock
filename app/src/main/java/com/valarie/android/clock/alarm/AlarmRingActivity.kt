@@ -101,7 +101,7 @@ class AlarmRingActivity : ComponentActivity() {
             val settings by store.settings
                 .map { it }
                 .collectAsStateWithLifecycle(initialValue = ClockSettings())
-            ClockTheme(settings.theme) {
+            ClockTheme {
                 Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxSize()) {
                     Ringing(
                         label = label,

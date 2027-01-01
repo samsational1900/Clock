@@ -1,6 +1,5 @@
 package com.valarie.android.clock.data
 
-import com.valarie.android.clock.ui.theme.Palette
 import java.time.DayOfWeek
 
 /**
@@ -14,7 +13,6 @@ data class ClockSettings(
     val alarms: AlarmSettings = AlarmSettings(),
     val world: WorldClockSettings = WorldClockSettings(),
     val timers: TimerSettings = TimerSettings(),
-    val theme: ThemeSettings = ThemeSettings(),
 )
 
 enum class DismissMode(val label: String) {
@@ -45,20 +43,6 @@ data class TimerSettings(
     /** Seconds to ramp timer chime volume from quiet to full. **0 means never.** */
     val graduallyIncreaseVolumeSeconds: Int = 0,
 )
-
-data class ThemeSettings(
-    /**
-     * Wallpaper colour is the default, per the platform's own guidance: a clock is a background
-     * app and should look like it belongs to the phone rather than to itself. [palette] is what it
-     * falls back to when dynamic colour is off, or unavailable below API 31.
-     */
-    val dynamicColor: Boolean = true,
-    val palette: Palette = Palette.CONCEPT,
-    val darkMode: DarkMode = DarkMode.SYSTEM,
-    val amoledBlack: Boolean = false,
-)
-
-enum class DarkMode(val label: String) { SYSTEM("System"), LIGHT("Light"), DARK("Dark") }
 
 enum class WeekStart(val label: String, val day: DayOfWeek?) {
     SYSTEM("System default", null),

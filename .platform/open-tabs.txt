@@ -2,4 +2,4 @@
 2
 /storage/emulated/0/Android/data/com.tyron.code/files/codeassist/projects/clock/app/src/main/java/com/valarie/android/clock/widget/FaceRenderer.kt	0	0	text
 /storage/emulated/0/Android/data/com.tyron.code/files/codeassist/projects/clock/app/src/main/java/com/valarie/android/clock/ui/theme/Palettes.kt	0	0	text
-/storage/emulated/0/Android/data/com.tyron.code/files/codeassist/projects/clock/app/src/main/java/com/valarie/android/clock/ui/theme/Theme.kt	0	33	text
+/storage/emulated/0/Android/data/com.tyron.code/files/codeassist/projects/clock/app/src/main/java/com/valarie/android/clock/ui/theme/Theme.kt	0	0	text

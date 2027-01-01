@@ -149,7 +149,7 @@ fun MainPage(startTab: String? = null, vm: ClockViewModel = viewModel()) {
   val configuration = LocalConfiguration.current
   val isTablet = configuration.screenWidthDp >= 600
 
-  ClockTheme(settings.theme) {
+  ClockTheme {
     val initialTab = remember(startTab) {
       startTab?.let { k -> Tab.entries.firstOrNull { it.key == k } } ?: Tab.ALARMS
     }
@@ -493,7 +493,7 @@ fun MainPage(startTab: String? = null, vm: ClockViewModel = viewModel()) {
         Tab.ALARMS -> AlarmSettingsSheet(settings, vm::updateSettings) { showSettings = false }
         Tab.WORLD -> WorldSettingsSheet(settings, vm::updateSettings) { showSettings = false }
         Tab.TIMERS -> TimerSettingsSheet(settings, vm::updateSettings) { showSettings = false }
-        Tab.STOPWATCH -> StopwatchSettingsSheet(settings, vm::updateSettings) { showSettings = false }
+        Tab.STOPWATCH -> StopwatchSettingsSheet { showSettings = false }
       }
     }
   }

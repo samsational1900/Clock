@@ -39,10 +39,9 @@ object ClockWidgetRenderer {
     suspend fun update(context: Context, manager: AppWidgetManager, appWidgetId: Int) {
         val store = ClockStore(context)
         val config = store.widgetConfigNow(appWidgetId) ?: return
-        val settings = store.settingsNow()
         val options = manager.getAppWidgetOptions(appWidgetId)
 
-        val views = build(context, config, settings, options)
+        val views = build(context, config, options)
         manager.updateAppWidget(appWidgetId, views)
     }
 
@@ -61,7 +60,6 @@ object ClockWidgetRenderer {
     private fun build(
         context: Context,
         config: WidgetConfig,
-        settings: com.valarie.android.clock.data.ClockSettings,
         options: Bundle,
     ): RemoteViews {
         val density = context.resources.displayMetrics.density
@@ -78,7 +76,7 @@ object ClockWidgetRenderer {
 
         if (sizes.isNotEmpty() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             val map = sizes.associateWith { size ->
-                one(context, config, settings, px(size.width.roundToInt()), px(size.height.roundToInt()))
+                one(context, config, px(size.width.roundToInt()), px(size.height.roundToInt()))
             }
             return RemoteViews(map)
         }
@@ -87,19 +85,18 @@ object ClockWidgetRenderer {
         val maxW = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, minW)
         val minH = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 110)
         val maxH = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, minH)
-        val portrait = one(context, config, settings, px(minW), px(maxH))
-        val landscape = one(context, config, settings, px(maxW), px(minH))
+        val portrait = one(context, config, px(minW), px(maxH))
+        val landscape = one(context, config, px(maxW), px(minH))
         return RemoteViews(landscape, portrait)
     }
 
     private fun one(
         context: Context,
         config: WidgetConfig,
-        settings: com.valarie.android.clock.data.ClockSettings,
         w: Int,
         h: Int,
     ): RemoteViews {
-        val colours = WidgetColours.resolve(context, config, settings)
+        val colours = WidgetColours.resolve(context, config)
         val face = FaceRenderer.render(context, config, colours, w, h)
         val views = RemoteViews(context.packageName, R.layout.widget_clock)
 

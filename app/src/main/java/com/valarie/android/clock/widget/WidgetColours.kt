@@ -7,48 +7,28 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.ui.graphics.toArgb
-import com.valarie.android.clock.data.ClockSettings
 import com.valarie.android.clock.data.ColourSource
-import com.valarie.android.clock.data.DarkMode
 import com.valarie.android.clock.data.WidgetConfig
-import com.valarie.android.clock.ui.theme.toAmoledBlack
+import com.valarie.android.clock.ui.theme.ConceptDark
+import com.valarie.android.clock.ui.theme.ConceptLight
 
 /**
  * The widget's colours, resolved without Compose.
  *
- * `ColorScheme` is a plain data class (only the *theming* composable is a composable), so the same
- * `Palette` entries and the same `toAmoledBlack` transform the app uses are reachable from a
- * `BroadcastReceiver`. That matters: "match the app" has to mean the identical colours, not an
- * approximation of them.
+ * `ColorScheme` is a plain data class, so the same schemes the app uses are reachable from a
+ * `BroadcastReceiver`.
  */
 object WidgetColours {
 
-    fun resolve(context: Context, config: WidgetConfig, appSettings: ClockSettings): FaceRenderer.Colours {
-        val dark = when {
-            config.colour == ColourSource.FOLLOW_APP -> when (appSettings.theme.darkMode) {
-                DarkMode.SYSTEM -> systemDark(context)
-                DarkMode.LIGHT -> false
-                DarkMode.DARK -> true
-            }
-            else -> systemDark(context)
-        }
-
-        val base: ColorScheme = when {
-            config.colour == ColourSource.FOLLOW_APP -> {
-                val t = appSettings.theme
-                if (t.dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    dynamic(context, dark)
-                } else if (dark) t.palette.dark else t.palette.light
-            }
-            config.colour == ColourSource.DYNAMIC && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
-                dynamic(context, dark)
-            // Below API 31 "wallpaper colours" has nothing to read, so it falls back to the picked
-            // palette rather than to grey.
+    fun resolve(context: Context, config: WidgetConfig): FaceRenderer.Colours {
+        val dark = systemDark(context)
+        val usesWallpaper = config.colour == ColourSource.FOLLOW_APP || config.colour == ColourSource.DYNAMIC
+        val scheme: ColorScheme = when {
+            usesWallpaper && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> dynamic(context, dark)
+            // The app's own fallback below API 31, so "match the app" stays identical.
+            config.colour == ColourSource.FOLLOW_APP -> if (dark) ConceptDark else ConceptLight
             else -> if (dark) config.palette.dark else config.palette.light
         }
-
-        val amoled = config.colour == ColourSource.FOLLOW_APP && appSettings.theme.amoledBlack
-        val scheme = if (dark && amoled) base.toAmoledBlack() else base
 
         // Seven roles, not one accent repeated.
         //
@@ -85,13 +65,7 @@ object WidgetColours {
     private fun dynamic(context: Context, dark: Boolean): ColorScheme =
         if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
 
-    /**
-     * The host's night mode, not the app's.
-     *
-     * A widget is drawn into the launcher's window, so it has to follow the *system's* mode even
-     * when the app itself is pinned to light or dark. Otherwise a dark home screen carries a white
-     * clock.
-     */
+    /** The system's night mode. */
     private fun systemDark(context: Context): Boolean =
         (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
             Configuration.UI_MODE_NIGHT_YES

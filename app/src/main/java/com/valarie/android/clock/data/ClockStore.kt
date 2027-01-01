@@ -163,10 +163,6 @@ class ClockStore(private val context: Context) {
         val KEY_SECONDS = booleanPreferencesKey("showSeconds")
         val KEY_TIMER_SOUND = stringPreferencesKey("timerSound")
         val KEY_TIMER_VIBRATE = booleanPreferencesKey("timerVibrate")
-        val KEY_DYNAMIC = booleanPreferencesKey("dynamicColor")
-        val KEY_PALETTE = stringPreferencesKey("palette")
-        val KEY_DARK = stringPreferencesKey("darkMode")
-        val KEY_AMOLED = booleanPreferencesKey("amoled")
 
         val SEED_ALARMS = listOf(
             Alarm(1, LocalTime.of(6, 40), "Gym", setOf(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY, DayOfWeek.FRIDAY)),
@@ -201,12 +197,6 @@ private fun Preferences.toSettings() = ClockSettings(
         vibrate = this[booleanPreferencesKey("timerVibrate")] ?: true,
         graduallyIncreaseVolumeSeconds = this[intPreferencesKey("timerGradualVol")] ?: 0,
     ),
-    theme = ThemeSettings(
-        dynamicColor = this[booleanPreferencesKey("dynamicColor")] ?: true,
-        palette = enumOr(this[stringPreferencesKey("palette")], Palette.CONCEPT),
-        darkMode = enumOr(this[stringPreferencesKey("darkMode")], DarkMode.SYSTEM),
-        amoledBlack = this[booleanPreferencesKey("amoled")] ?: false,
-    ),
 )
 
 private fun androidx.datastore.preferences.core.MutablePreferences.writeSettings(s: ClockSettings) {
@@ -222,10 +212,6 @@ private fun androidx.datastore.preferences.core.MutablePreferences.writeSettings
         ?: remove(stringPreferencesKey("timerSound"))
     this[booleanPreferencesKey("timerVibrate")] = s.timers.vibrate
     this[intPreferencesKey("timerGradualVol")] = s.timers.graduallyIncreaseVolumeSeconds
-    this[booleanPreferencesKey("dynamicColor")] = s.theme.dynamicColor
-    this[stringPreferencesKey("palette")] = s.theme.palette.name
-    this[stringPreferencesKey("darkMode")] = s.theme.darkMode.name
-    this[booleanPreferencesKey("amoled")] = s.theme.amoledBlack
 }
 
 /** Falls back rather than throwing: a preference file written by a newer build must not crash. */

@@ -57,7 +57,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.valarie.android.clock.data.ClockSettings
 import com.valarie.android.clock.data.ColourSource
 import com.valarie.android.clock.data.DateMode
 import com.valarie.android.clock.data.DatePosition
@@ -92,7 +91,6 @@ import com.valarie.android.clock.ui.theme.Palette
 @Composable
 fun WidgetConfigScreen(
     initial: WidgetConfig,
-    settings: ClockSettings,
     /** False when the widget already exists and this is a reconfigure, which renames the button. */
     isNew: Boolean = true,
     onCancel: () -> Unit,
@@ -134,19 +132,18 @@ fun WidgetConfigScreen(
             if (!showCustom) {
                 PresetGrid(
                     config = config,
-                    settings = settings,
                     onPreset = { config = it.config },
                     onCustom = { custom = true },
                 )
             } else {
             Column {
-            Preview(config, settings, Modifier.padding(horizontal = 24.dp))
+            Preview(config, Modifier.padding(horizontal = 24.dp))
 
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                 // Shapes, hands and palettes are carousels of *rendered* thumbnails; everything
                 // else is a connected button group. The cut is at five options, because below
                 // that a carousel hides behind a scroll what one row would have shown outright.
-                ShapeCarousel(config, settings) { config = config.copy(shape = it) }
+                ShapeCarousel(config) { config = config.copy(shape = it) }
                 if (config.shape == FaceShape.PILL) {
                     OptionGroup(
                         "Orientation", config.pillOrientation, PillOrientation.entries,
@@ -163,17 +160,17 @@ fun WidgetConfigScreen(
                     config = config.copy(outline = it)
                 }
 
-                HandCarousel("Hour hand", config.hourHand, settings, config,
+                HandCarousel("Hour hand", config.hourHand, config,
                     DialGeometry.HOUR_LENGTH, DialGeometry.HOUR_WIDTH, DialGeometry.HOUR_TAIL,
                     { it.hourHand }) {
                     config = config.copy(hourHand = it)
                 }
-                HandCarousel("Minute hand", config.minuteHand, settings, config,
+                HandCarousel("Minute hand", config.minuteHand, config,
                     DialGeometry.MINUTE_LENGTH, DialGeometry.MINUTE_WIDTH, DialGeometry.MINUTE_TAIL,
                     { it.minuteHand }) {
                     config = config.copy(minuteHand = it)
                 }
-                HandCarousel("Second hand", config.secondHand, settings, config,
+                HandCarousel("Second hand", config.secondHand, config,
                     DialGeometry.SECOND_LENGTH, DialGeometry.SECOND_WIDTH, DialGeometry.SECOND_TAIL,
                     { it.secondHand }) {
                     config = config.copy(secondHand = it)
@@ -213,13 +210,13 @@ fun WidgetConfigScreen(
                     if (config.numerals != NumeralSystem.EASTERN_ARABIC) {
                         AxisCarousel(
                             "Number width", config.numeralWidth, NumeralWidth.entries,
-                            { it.label }, settings, config,
+                            { it.label }, config,
                             { c, o -> c.copy(numeralWidth = o) },
                         ) { config = config.copy(numeralWidth = it) }
                     }
                     AxisCarousel(
                         "Number weight", config.numeralWeight, NumeralWeight.entries,
-                        { it.label }, settings, config,
+                        { it.label }, config,
                         { c, o -> c.copy(numeralWeight = o) },
                     ) { config = config.copy(numeralWeight = it) }
                     if (config.numerals != NumeralSystem.EASTERN_ARABIC) {
@@ -238,7 +235,6 @@ fun WidgetConfigScreen(
                         config.indexSet == IndexSet.NONE
                     ) "Hour marks" else "Other hours",
                     value = config.minorIndices,
-                    settings = settings,
                     config = config,
                 ) { config = config.copy(minorIndices = it) }
 
@@ -297,7 +293,6 @@ fun WidgetConfigScreen(
 @Composable
 private fun PresetGrid(
     config: WidgetConfig,
-    settings: ClockSettings,
     onPreset: (WidgetPreset) -> Unit,
     onCustom: () -> Unit,
 ) {
@@ -318,7 +313,6 @@ private fun PresetGrid(
                         PresetTile(
                             preset = cell,
                             selected = matched == cell,
-                            settings = settings,
                             modifier = Modifier.weight(1f),
                             onClick = { onPreset(cell) },
                         )
@@ -345,15 +339,14 @@ private const val CUSTOM_TILE = "custom"
 private fun PresetTile(
     preset: WidgetPreset,
     selected: Boolean,
-    settings: ClockSettings,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
-    val bitmap = remember(preset, settings, density) {
+    val bitmap = remember(preset, density) {
         val w = with(density) { 320.dp.toPx() }.toInt()
-        renderStill(context, preset.config, settings, w, (w / TILE_ASPECT).toInt())
+        renderStill(context, preset.config, w, (w / TILE_ASPECT).toInt())
     }
     TileFrame(selected = selected, label = preset.label, modifier = modifier, onClick = onClick) {
         Image(
@@ -442,15 +435,15 @@ private fun TileFrame(
  * because it frames the dial without hiding it.
  */
 @Composable
-private fun Preview(config: WidgetConfig, settings: ClockSettings, modifier: Modifier = Modifier) {
+private fun Preview(config: WidgetConfig, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val density = LocalDensity.current
-    val bitmap: Bitmap = remember(config, settings, density) {
+    val bitmap: Bitmap = remember(config, density) {
         // Twice the dp it is displayed at. The preview stretches to the screen's width, so
         // rendering at its nominal size upscales the bitmap and the hands come out visibly
         // stair-stepped, which is an artefact of the preview that the real widget never has.
         val w = with(density) { 440.dp.toPx() }.toInt()
-        renderStill(context, config, settings, w, with(density) { 264.dp.toPx() }.toInt())
+        renderStill(context, config, w, with(density) { 264.dp.toPx() }.toInt())
     }
 
     Box(
@@ -479,7 +472,6 @@ private fun Preview(config: WidgetConfig, settings: ClockSettings, modifier: Mod
 @Composable
 private fun ShapeCarousel(
     config: WidgetConfig,
-    settings: ClockSettings,
     onSelect: (FaceShape) -> Unit,
 ) {
     val context = LocalContext.current
@@ -518,7 +510,6 @@ private fun ShapeCarousel(
 private fun HandCarousel(
     label: String,
     value: HandStyle,
-    settings: ClockSettings,
     config: WidgetConfig,
     lengthR: Float,
     widthR: Float,
@@ -535,8 +526,8 @@ private fun HandCarousel(
         optionLabel = { it.label },
         onSelect = onSelect,
     ) { style, selected ->
-        val colours = remember(settings, config.colour, config.palette) {
-            WidgetColours.resolve(context, config, settings)
+        val colours = remember(config.colour, config.palette) {
+            WidgetColours.resolve(context, config)
         }
         // Unselected shows the hand in the colour it will really be; this is the only place the
         // three hands' different roles are visible before the widget is placed. Selected inverts
@@ -605,7 +596,6 @@ private fun PaletteCarousel(value: Palette, onSelect: (Palette) -> Unit) {
 private fun IndexCarousel(
     label: String,
     value: MinorIndex,
-    settings: ClockSettings,
     config: WidgetConfig,
     onSelect: (MinorIndex) -> Unit,
 ) {
@@ -627,7 +617,7 @@ private fun IndexCarousel(
             Text("None", style = MaterialTheme.typography.labelLarge, color = onCell)
         } else {
             val ink = onCell.toArgb()
-            val bitmap = remember(option, settings, config.colour, config.palette, ink, density) {
+            val bitmap = remember(option, config.colour, config.palette, ink, density) {
                 val px = with(density) { 62.dp.toPx() }.toInt()
                 // Stripped to nothing but the marks: no fill, no stroke, no numerals, no date. The
                 // cell then shows the one thing being chosen.
@@ -640,7 +630,7 @@ private fun IndexCarousel(
                     minorIndices = option,
                     date = DateMode.NONE,
                 )
-                val base = WidgetColours.resolve(context, probe, settings)
+                val base = WidgetColours.resolve(context, probe)
                 FaceRenderer.render(
                     context, probe,
                     FaceRenderer.Colours(
@@ -669,7 +659,6 @@ private fun <T> AxisCarousel(
     value: T,
     options: List<T>,
     optionLabel: (T) -> String,
-    settings: ClockSettings,
     config: WidgetConfig,
     apply: (WidgetConfig, T) -> WidgetConfig,
     onSelect: (T) -> Unit,
@@ -757,11 +746,10 @@ private fun Note(text: String) {
 private fun renderStill(
     context: android.content.Context,
     config: WidgetConfig,
-    settings: ClockSettings,
     w: Int,
     h: Int,
 ): Bitmap {
-    val colours = WidgetColours.resolve(context, config, settings)
+    val colours = WidgetColours.resolve(context, config)
     val face = FaceRenderer.render(context, config, colours, w, h)
     val canvas = android.graphics.Canvas(face.bitmap)
 
