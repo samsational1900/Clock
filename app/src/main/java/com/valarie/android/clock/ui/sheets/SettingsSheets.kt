@@ -25,8 +25,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -52,7 +50,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
@@ -66,8 +63,6 @@ import com.valarie.android.clock.data.ClockSettings
 import com.valarie.android.clock.data.DarkMode
 import com.valarie.android.clock.data.DismissMode
 import com.valarie.android.clock.data.WeekStart
-import com.valarie.android.clock.ui.theme.Palette
-import com.valarie.android.clock.widget.ClockWidgetProvider
 import com.valarie.android.clock.widget.WidgetEntryPoints
 
 fun triggerTestAlarm(context: Context) {
@@ -221,97 +216,7 @@ private fun FullScreenIntentRow() {
     )
 }
 
-/**
- * The palette picker: a swatch per scheme, showing the three accents it actually produces.
- *
- * A single dot would be a lie here: the Expressive variant's whole point is that secondary and
- * tertiary rotate away from the seed, so two palettes with similar primaries can be completely
- * different to use. The swatch is a three-stop gradient of primary, tertiary and secondary for
- * that reason.
- */
-@Composable
-private fun PaletteRow(
-    dynamic: Boolean,
-    selected: Palette,
-    onDynamic: () -> Unit,
-    onSelect: (Palette) -> Unit,
-) {
-    val dark = androidx.compose.foundation.isSystemInDarkTheme()
-    val context = LocalContext.current
-    val wallpaper = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        if (dark) {
-            androidx.compose.material3.dynamicDarkColorScheme(context)
-        } else {
-            androidx.compose.material3.dynamicLightColorScheme(context)
-        }
-    } else {
-        null
-    }
 
-    LazyRow(
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 24.dp, vertical = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        if (wallpaper != null) {
-            item(key = "wallpaper") {
-                Swatch("Wallpaper", wallpaper, dynamic, onDynamic)
-            }
-        }
-        items(Palette.entries, key = { it.name }) { palette ->
-            Swatch(
-                name = palette.displayName,
-                scheme = if (dark) palette.dark else palette.light,
-                selected = !dynamic && palette == selected,
-                onClick = { onSelect(palette) },
-            )
-        }
-    }
-}
-
-@Composable
-private fun Swatch(
-    name: String,
-    scheme: androidx.compose.material3.ColorScheme,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(
-            Modifier
-                .size(56.dp)
-                .clip(CircleShape)
-                .background(
-                    Brush.linearGradient(
-                        0f to scheme.primary,
-                        0.5f to scheme.tertiary,
-                        1f to scheme.secondary,
-                    )
-                )
-                .border(
-                    width = if (selected) 3.dp else 0.dp,
-                    color = if (selected) {
-                        MaterialTheme.colorScheme.onSurface
-                    } else {
-                        androidx.compose.ui.graphics.Color.Transparent
-                    },
-                    shape = CircleShape,
-                )
-                .clickable(role = Role.RadioButton, onClick = onClick),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (selected) {
-                Icon(
-                    Icons.Rounded.Check,
-                    contentDescription = null,
-                    tint = scheme.onPrimary,
-                    modifier = Modifier.size(24.dp),
-                )
-            }
-        }
-        Spacer(Modifier.height(6.dp))
-        Text(name, style = MaterialTheme.typography.labelSmall, maxLines = 1)
-    }
-}
 
 /**
  * Appearance and widgets, on the Stopwatch tab.
@@ -341,19 +246,6 @@ fun StopwatchSettingsSheet(
                 options = DarkMode.entries,
                 label = { it.label },
                 onSelect = { v -> onChange { it.copy(theme = it.theme.copy(darkMode = v)) } },
-            )
-
-            // Always on show, with the wallpaper as the first swatch rather than as a switch
-            // somewhere above them. Hiding the palettes behind "wallpaper colours: off" meant that
-            // on a fresh install, where wallpaper colour is the default, the theme picker looked
-            // like it did not exist.
-            PaletteRow(
-                dynamic = settings.theme.dynamicColor,
-                selected = settings.theme.palette,
-                onDynamic = { onChange { it.copy(theme = it.theme.copy(dynamicColor = true)) } },
-                onSelect = { v ->
-                    onChange { it.copy(theme = it.theme.copy(palette = v, dynamicColor = false)) }
-                },
             )
 
             SectionLabel("Widgets")
@@ -481,15 +373,6 @@ fun AppSettingsSheet(
                 options = DarkMode.entries,
                 label = { it.label },
                 onSelect = { v -> onChange { it.copy(theme = it.theme.copy(darkMode = v)) } },
-            )
-
-            PaletteRow(
-                dynamic = settings.theme.dynamicColor,
-                selected = settings.theme.palette,
-                onDynamic = { onChange { it.copy(theme = it.theme.copy(dynamicColor = true)) } },
-                onSelect = { v ->
-                    onChange { it.copy(theme = it.theme.copy(palette = v, dynamicColor = false)) }
-                },
             )
 
             SectionLabel("Alarms & Preferences")

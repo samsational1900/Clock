@@ -1,5 +1,20 @@
 package com.valarie.android.clock.ui.screens
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -10,28 +25,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.background
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.togetherWith
-import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -56,6 +55,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -63,11 +63,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.Layout
-import kotlin.math.roundToInt
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFontFamilyResolver
 import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -75,8 +76,6 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -86,27 +85,27 @@ import androidx.compose.ui.util.lerp as lerpFloat
 import com.valarie.android.clock.core.Alarm
 import com.valarie.android.clock.core.AlarmCategory
 import com.valarie.android.clock.core.alarmCountdownCompact
-import com.valarie.android.clock.core.classifyAlarm
 import com.valarie.android.clock.core.formatSentenceCase
 import com.valarie.android.clock.data.AlarmCategoryPipeline
 import com.valarie.android.clock.data.WeekStart
 import com.valarie.android.clock.data.order
+import com.valarie.android.clock.ui.rememberDeviceUses24HourFormat
 import com.valarie.android.clock.ui.rememberWallTicker
 import com.valarie.android.clock.ui.sheets.systemFirstDay
 import com.valarie.android.clock.ui.theme.CapText
-import com.valarie.android.clock.ui.rememberDeviceUses24HourFormat
 import com.valarie.android.clock.ui.theme.ClockFace
 import com.valarie.android.clock.ui.theme.Numerals
+import com.valarie.android.clock.ui.theme.StretchedCaps
 import com.valarie.android.clock.ui.theme.inkBounds
 import com.valarie.android.clock.ui.theme.rememberInkBounds
-import com.valarie.android.clock.ui.theme.StretchedCaps
-import kotlinx.coroutines.delay
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 
 /**
 * The alarm grid.
@@ -170,7 +169,6 @@ private const val GAP_FRACTION = 8.3f / 155f - 2f * TRACKING_DELTA_AS_CAP
  * row's. Every vertical measurement here is of the switch you can *see*, so the row is placed 8 dp
  * higher than the number says.
  */
-private const val SWITCH_TOUCH_INSET_DP = 8f
 /** A little shorter than the switch's 32 dp track, because level with it reads as shouting. */
 private const val DAY_CAP_DP = 20f
 /** Visual width reserved for the compact scaled Switch inside the tile bottom row. */
@@ -185,7 +183,7 @@ private const val TIME_STRETCH_Y = 1.24f
 /** Expanded/collapsed geometry shared between AlarmsScreen and MainActivity's collapsing toolbar. */
 val NEXT_ALARM_EXPANDED_HEIGHT = 80.dp
 val NEXT_ALARM_COLLAPSED_HEIGHT = 46.dp
-val NEXT_ALARM_TOP_GAP = 6.dp
+val NEXT_ALARM_TOP_GAP = 2.dp
 val NEXT_ALARM_BOTTOM_GAP = 14.dp
 val NEXT_ALARM_HEADER_RESERVE = NEXT_ALARM_TOP_GAP + NEXT_ALARM_EXPANDED_HEIGHT + NEXT_ALARM_BOTTOM_GAP
 
@@ -583,8 +581,7 @@ fun AlarmsScreen(
   showInlineHeader: Boolean = true,
   isLoading: Boolean = false,
 ) {
-  // The setting reaches all the way into the tile, not only into the editor. An app that starts
-  // the week on Monday in the picker and on Sunday in the grid is worse than one with no setting.
+  val is24Hour = rememberDeviceUses24HourFormat()
   val order = remember(weekStart) { weekStart.order(systemFirstDay()) }
   val alarmIds = alarms.map { it.id }
   var revealedCount by remember { mutableStateOf(0) }
@@ -636,7 +633,7 @@ fun AlarmsScreen(
       }
       if (isLoading) {
         items((0 until 6).toList(), key = { "alarm_skeleton_$it" }) {
-          AlarmTileSkeleton()
+          AlarmTileSkeleton(is24Hour = is24Hour)
         }
       } else {
         items(alarms.indices.toList(), key = { "alarm_slot_$it" }) { index ->
@@ -663,9 +660,10 @@ fun AlarmsScreen(
                 order,
                 onToggle = { onToggle(alarm.id) },
                 onEdit = { onEdit(alarm) },
+                is24Hour = is24Hour,
               )
             } else {
-              AlarmTileSkeleton(showLabel = alarm.label.isNotBlank())
+              AlarmTileSkeleton(showLabel = alarm.label.isNotBlank(), is24Hour = is24Hour)
             }
           }
         }
@@ -725,16 +723,16 @@ fun AlarmsScreen(
 }
 
 @Composable
-private fun AlarmTileSkeleton(showLabel: Boolean = true) {
+private fun AlarmTileSkeleton(showLabel: Boolean = true, is24Hour: Boolean = false) {
   val shimmer = rememberAlarmShimmerBrush()
   val density = LocalDensity.current
 
   BoxWithConstraints(Modifier.fillMaxWidth()) {
     val tileWidth = maxWidth
     val inset = CONTENT_INSET_DP.dp
-    val fit = fittedTime(meridiem = "AM", tileWidth = tileWidth, target = inset)
+    val fit = fittedTime(meridiem = if (is24Hour) "" else "AM", tileWidth = tileWidth, target = inset)
     val hourCap = fit.cap
-    val meridiemFit = rememberMeridiemFit("AM", "00", hourCap, ALARM_WEIGHT_ON)
+    val meridiemFit = if (is24Hour) null else rememberMeridiemFit("AM", "00", hourCap, ALARM_WEIGHT_ON)
     val timeToDays = (hourCap * MERIDIEM_GAP_FRACTION + 4.dp).coerceAtLeast(8.dp)
     val dayBlockWidth =
     (tileWidth - inset * 2 - SWITCH_VISUAL_W_DP.dp - 8.dp).coerceAtLeast(60.dp)
@@ -764,17 +762,21 @@ private fun AlarmTileSkeleton(showLabel: Boolean = true) {
         tracking = ClockFace.CONDENSED_TRACKING,
       ),
     )
-    val meridiemBounds = rememberInkBounds(
-      "AM",
-      ClockFace.capitals(
-        hourCap * MERIDIEM_FRACTION,
-        meridiemFit.width,
-        tracking = ClockFace.CONDENSED_TRACKING,
-      ),
-    )
+    val meridiemBounds = if (!is24Hour && meridiemFit != null) {
+      rememberInkBounds(
+        "AM",
+        ClockFace.capitals(
+          hourCap * MERIDIEM_FRACTION,
+          meridiemFit.width,
+          tracking = ClockFace.CONDENSED_TRACKING,
+        ),
+      )
+    } else {
+      null
+    }
     val hourWidth = with(density) { hourBounds.advance.toDp() }
     val minuteWidth = with(density) { minuteBounds.advance.toDp() }
-    val meridiemWidth = with(density) { meridiemBounds.advance.toDp() }
+    val meridiemWidth = meridiemBounds?.let { with(density) { it.advance.toDp() } } ?: 0.dp
 
     Surface(
       color = MaterialTheme.colorScheme.surfaceContainer,
@@ -804,7 +806,7 @@ private fun AlarmTileSkeleton(showLabel: Boolean = true) {
           Column(
             modifier = Modifier.height(stretchedHourCap),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.SpaceBetween,
+            verticalArrangement = if (is24Hour) Arrangement.Center else Arrangement.SpaceBetween,
           ) {
             AlarmShimmerBlock(
               shimmer,
@@ -813,13 +815,15 @@ private fun AlarmTileSkeleton(showLabel: Boolean = true) {
               .height(hourCap * MINUTE_CAP_FRACTION * TIME_STRETCH_Y),
               RoundedCornerShape(8.dp),
             )
-            AlarmShimmerBlock(
-              shimmer,
-              Modifier
-              .width(meridiemWidth)
-              .height(hourCap * MERIDIEM_FRACTION),
-              CircleShape,
-            )
+            if (!is24Hour) {
+              AlarmShimmerBlock(
+                shimmer,
+                Modifier
+                .width(meridiemWidth)
+                .height(hourCap * MERIDIEM_FRACTION),
+                CircleShape,
+              )
+            }
           }
         }
 
@@ -1055,6 +1059,7 @@ private fun AlarmTile(
   order: List<DayOfWeek>,
   onToggle: () -> Unit,
   onEdit: () -> Unit,
+  is24Hour: Boolean,
 ) {
   val armed = alarm.enabled
   val scheduledDate = remember(alarm.scheduledDateEpochDay) {
@@ -1074,7 +1079,8 @@ private fun AlarmTile(
   val weight = if (armed) ALARM_WEIGHT_ON else ALARM_WEIGHT_OFF
 
   val hour12 = (alarm.time.hour % 12).takeIf { it != 0 } ?: 12
-  val meridiem = if (alarm.time.hour < 12) "AM" else "PM"
+  val hourText = if (is24Hour) "%02d".format(alarm.time.hour) else "%02d".format(hour12)
+  val meridiem = if (is24Hour) null else if (alarm.time.hour < 12) "AM" else "PM"
   val minutesText = "%02d".format(alarm.time.minute)
   val labelText = alarm.label.trim()
   val labelHeight = if (labelText.isNotEmpty()) 18.dp else 0.dp
@@ -1085,9 +1091,9 @@ private fun AlarmTile(
     val inset = CONTENT_INSET_DP.dp
     // Sized to fill the tile's **width**, which is the only dimension the grid fixes. `06:40` and
     // `11:22` are one width now that the figures are tabular, so this is one answer for the grid.
-    val fit = fittedTime(meridiem = meridiem, tileWidth = tileWidth, target = inset)
+    val fit = fittedTime(meridiem = meridiem ?: "", tileWidth = tileWidth, target = inset)
     val hourCap = fit.cap
-    val meridiemFit = rememberMeridiemFit(meridiem, minutesText, hourCap, weight)
+    val meridiemFit = if (meridiem != null) rememberMeridiemFit(meridiem, minutesText, hourCap, weight) else null
     val timeToDays = (hourCap * MERIDIEM_GAP_FRACTION + 4.dp).coerceAtLeast(8.dp)
     val dayBlockWidth = (tileWidth - inset * 2 - SWITCH_VISUAL_W_DP.dp - 8.dp).coerceAtLeast(60.dp)
 
@@ -1120,7 +1126,11 @@ private fun AlarmTile(
       // beside a time it reads out digit by digit, and seven unlabelled day letters.
       .clearAndSetSemantics {
         contentDescription = buildString {
-          append("%d:%02d %s".format(hour12, alarm.time.minute, meridiem))
+          if (is24Hour) {
+            append("%02d:%02d".format(alarm.time.hour, alarm.time.minute))
+          } else {
+            append("%d:%02d %s".format(hour12, alarm.time.minute, meridiem))
+          }
           if (alarm.label.isNotBlank()) append(", ${alarm.label}")
           append(", ${alarm.repeatLabel()}")
           if (scheduledDateLabel != null) {
@@ -1156,7 +1166,7 @@ private fun AlarmTile(
           ) {
             StretchedVertical(TIME_STRETCH_Y) {
               Numerals(
-                text = "%02d".format(hour12),
+                text = hourText,
                 capHeight = hourCap,
                 color = ink,
                 width = ClockFace.CONDENSED,
@@ -1170,7 +1180,7 @@ private fun AlarmTile(
             Column(
               modifier = Modifier.height(stretchedHourCap),
               horizontalAlignment = Alignment.CenterHorizontally,
-              verticalArrangement = Arrangement.SpaceBetween,
+              verticalArrangement = if (meridiem == null) Arrangement.Center else Arrangement.SpaceBetween,
             ) {
               StretchedVertical(TIME_STRETCH_Y) {
                 Numerals(
@@ -1182,14 +1192,16 @@ private fun AlarmTile(
                   tracking = ClockFace.CONDENSED_TRACKING,
                 )
               }
-              CapText(
-                text = meridiem,
-                capHeight = hourCap * MERIDIEM_FRACTION,
-                color = ink,
-                width = meridiemFit.width,
-                tracking = ClockFace.CONDENSED_TRACKING,
-                modifier = Modifier.offset(x = meridiemFit.offsetX),
-              )
+              if (meridiem != null && meridiemFit != null) {
+                CapText(
+                  text = meridiem,
+                  capHeight = hourCap * MERIDIEM_FRACTION,
+                  color = ink,
+                  width = meridiemFit.width,
+                  tracking = ClockFace.CONDENSED_TRACKING,
+                  modifier = Modifier.offset(x = meridiemFit.offsetX),
+                )
+              }
             }
           }
 

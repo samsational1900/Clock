@@ -1,8 +1,14 @@
 package com.valarie.android.clock.ui.screens
 
-import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -39,8 +45,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -54,7 +60,6 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Velocity
-import kotlinx.coroutines.launch
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.Constraints
@@ -90,45 +95,50 @@ fun StopwatchScreen(
     val slowest = stopwatch.slowest
 
     val listState = rememberLazyListState()
-    val scope = rememberCoroutineScope()
     val density = LocalDensity.current
     val collapseRangePx = with(density) { 180.dp.toPx() }
-    val collapseAnim = remember { Animatable(0f) }
-
-    val canScrollLaps by remember {
+    val collapseState = remember { mutableFloatStateOf(0f) }
+    val lapCount = stopwatch.laps.size
+    val canScrollLaps by remember(listState, lapCount) {
         derivedStateOf {
-            stopwatch.laps.isNotEmpty() &&
+            lapCount > 0 &&
                 (listState.canScrollForward || listState.canScrollBackward ||
                     listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0)
         }
     }
 
-    LaunchedEffect(stopwatch.laps.size) {
-        if (stopwatch.laps.isNotEmpty()) {
+    LaunchedEffect(lapCount) {
+        if (lapCount > 0) {
             listState.animateScrollToItem(0)
-        } else if (collapseAnim.value > 0f) {
-            collapseAnim.animateTo(0f, spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow))
         }
     }
 
     // If laps are removed so they no longer overflow, smoothly return to expanded state.
     LaunchedEffect(canScrollLaps) {
-        if (!canScrollLaps && collapseAnim.value > 0f) {
-            collapseAnim.animateTo(0f, spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow))
+        if (!canScrollLaps && collapseState.floatValue > 0f) {
+            animate(
+                initialValue = collapseState.floatValue,
+                targetValue = 0f,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioNoBouncy,
+                    stiffness = Spring.StiffnessMediumLow,
+                ),
+            ) { value, _ -> collapseState.floatValue = value }
         }
     }
 
-    val nestedScrollConnection = remember(collapseRangePx) {
+    val nestedScrollConnection = remember(collapseRangePx, listState, canScrollLaps) {
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
                 if (source != NestedScrollSource.UserInput) return Offset.Zero
-                val current = collapseAnim.value
-                // Only collapse on upward drag when there are actually enough laps to scroll.
+                val current = collapseState.floatValue
+                // Update in the scroll callback itself so every drag delta is reflected exactly
+                // once. Queuing one coroutine per pointer event can reorder or skip these values.
                 if (available.y < 0f && current < 1f && canScrollLaps) {
                     val delta = -available.y / collapseRangePx
                     val next = (current + delta).coerceIn(0f, 1f)
                     val consumedY = -(next - current) * collapseRangePx
-                    scope.launch { collapseAnim.snapTo(next) }
+                    collapseState.floatValue = next
                     return Offset(0f, consumedY)
                 }
                 // Only expand on downward drag once the lap list is back at the top.
@@ -138,14 +148,14 @@ fun StopwatchScreen(
                     val delta = -available.y / collapseRangePx
                     val next = (current + delta).coerceIn(0f, 1f)
                     val consumedY = -(next - current) * collapseRangePx
-                    scope.launch { collapseAnim.snapTo(next) }
+                    collapseState.floatValue = next
                     return Offset(0f, consumedY)
                 }
                 return Offset.Zero
             }
 
             override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
-                val current = collapseAnim.value
+                val current = collapseState.floatValue
                 if (current > 0f && current < 1f) {
                     val target = when {
                         available.y < -300f && canScrollLaps -> 1f
@@ -153,20 +163,21 @@ fun StopwatchScreen(
                         current >= 0.5f && canScrollLaps -> 1f
                         else -> 0f
                     }
-                    collapseAnim.animateTo(
+                    animate(
+                        initialValue = current,
                         targetValue = target,
                         animationSpec = spring(
                             dampingRatio = Spring.DampingRatioNoBouncy,
                             stiffness = Spring.StiffnessMediumLow,
                         ),
-                    )
+                    ) { value, _ -> collapseState.floatValue = value }
                 }
                 return Velocity.Zero
             }
         }
     }
 
-    val collapse = collapseAnim.value.coerceIn(0f, 1f)
+    val collapse = collapseState.floatValue.coerceIn(0f, 1f)
 
     Column(
         modifier = modifier
@@ -188,12 +199,7 @@ fun StopwatchScreen(
             val lapAreaHeight = rowsThatFit.coerceAtMost(availableForRows)
             val expandedHeaderHeight = (maxHeight - lapAreaHeight).coerceAtLeast(0.dp)
             val collapsedHeaderHeight = expandedHeaderHeight.coerceAtMost(COLLAPSED_HEADER_HEIGHT)
-            val targetHeaderHeight = lerpDp(expandedHeaderHeight, collapsedHeaderHeight, collapse)
-            val headerHeight by animateDpAsState(
-                targetValue = targetHeaderHeight,
-                animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
-                label = "stopwatchHeaderHeight",
-            )
+            val headerHeight = lerpDp(expandedHeaderHeight, collapsedHeaderHeight, collapse)
 
             Column(Modifier.fillMaxSize()) {
                 Box(
@@ -223,7 +229,7 @@ fun StopwatchScreen(
             }
         }
 
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(4.dp))
         StopwatchControls(
             idle = !stopwatch.running && elapsed.isZero,
             running = stopwatch.running,
@@ -231,7 +237,7 @@ fun StopwatchScreen(
             onLap = onLap,
             onReset = onReset,
         )
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(4.dp))
     }
 }
 
@@ -382,36 +388,54 @@ private fun StopwatchControls(
     val expanded = !idle
     val label by animateFloatAsState(
         targetValue = if (expanded) 0f else 1f,
-        animationSpec = tween(durationMillis = LABEL_FADE_MS),
+        animationSpec = tween(durationMillis = LABEL_FADE_MS, easing = FastOutSlowInEasing),
         label = "label",
     )
     val split by animateFloatAsState(
         targetValue = if (expanded) 1f else 0f,
-        animationSpec = tween(
-            durationMillis = SPLIT_MS,
-            delayMillis = if (expanded) EXPAND_LEAD_MS else 0,
-        ),
+        animationSpec = tween(durationMillis = SPLIT_MS, easing = FastOutSlowInEasing),
         label = "split",
     )
     val startStop: @Composable (Boolean, MutableInteractionSource?) -> Unit = { compact, interactionSource ->
-        WidePill(
-            text = if (running) "Stop" else "Start",
-            icon = if (running) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-            onClick = onToggle,
-            container = if (running) {
-                MaterialTheme.colorScheme.tertiaryContainer
-            } else {
-                MaterialTheme.colorScheme.primaryContainer
+        AnimatedContent(
+            targetState = running,
+            modifier = Modifier.fillMaxSize(),
+            transitionSpec = {
+                (
+                    fadeIn(tween(durationMillis = 160, easing = FastOutSlowInEasing)) +
+                        scaleIn(
+                            initialScale = 0.94f,
+                            animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+                        )
+                    ) togetherWith (
+                    fadeOut(tween(durationMillis = 120, easing = FastOutSlowInEasing)) +
+                        scaleOut(
+                            targetScale = 0.94f,
+                            animationSpec = tween(durationMillis = 160, easing = FastOutSlowInEasing),
+                        )
+                    )
             },
-            content = if (running) {
-                MaterialTheme.colorScheme.onTertiaryContainer
-            } else {
-                MaterialTheme.colorScheme.onPrimaryContainer
-            },
-            height = ROW_HEIGHT,
-            compact = compact,
-            interactionSource = interactionSource,
-        )
+            label = "stopwatchStartStopState",
+        ) { isRunning ->
+            WidePill(
+                text = if (isRunning) "Stop" else "Start",
+                icon = if (isRunning) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                onClick = onToggle,
+                container = if (isRunning) {
+                    MaterialTheme.colorScheme.tertiaryContainer
+                } else {
+                    MaterialTheme.colorScheme.primaryContainer
+                },
+                content = if (isRunning) {
+                    MaterialTheme.colorScheme.onTertiaryContainer
+                } else {
+                    MaterialTheme.colorScheme.onPrimaryContainer
+                },
+                height = ROW_HEIGHT,
+                compact = compact,
+                interactionSource = interactionSource,
+            )
+        }
     }
 
     SubcomposeLayout(
@@ -426,7 +450,14 @@ private fun StopwatchControls(
 
         val single = if (split < 1f) {
             subcompose("single") {
-                Box(Modifier.graphicsLayer { alpha = 1f - split }) {
+                Box(
+                    Modifier.graphicsLayer {
+                        val visibility = 1f - split
+                        alpha = visibility
+                        scaleX = 0.94f + 0.06f * visibility
+                        scaleY = 0.94f + 0.06f * visibility
+                    },
+                ) {
                     WidePill(
                         text = "Start",
                         icon = Icons.Rounded.PlayArrow,
@@ -445,7 +476,11 @@ private fun StopwatchControls(
         val trio = if (split > 0f) {
             subcompose("trio") {
                 Box(
-                    Modifier.graphicsLayer { alpha = split },
+                    Modifier.graphicsLayer {
+                        alpha = split
+                        scaleX = 0.94f + 0.06f * split
+                        scaleY = 0.94f + 0.06f * split
+                    },
                     contentAlignment = Alignment.Center,
                 ) {
                     ButtonGroup(
@@ -518,9 +553,8 @@ private fun StopwatchControls(
     }
 }
 
-private const val EXPAND_LEAD_MS = 95
-private const val SPLIT_MS = 150
-private const val LABEL_FADE_MS = 70
+private const val SPLIT_MS = 240
+private const val LABEL_FADE_MS = 180
 
 private val STACK_GAP = 16.dp
 private val READOUT_CAP = 66.dp

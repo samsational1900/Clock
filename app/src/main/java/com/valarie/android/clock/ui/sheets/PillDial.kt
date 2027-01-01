@@ -9,31 +9,19 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.TimePickerSelectionMode
 import androidx.compose.material3.TimePickerState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextMeasurer
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import com.valarie.android.clock.ui.theme.ClockFace
-import kotlin.math.PI
-import kotlin.math.abs
-import kotlin.math.atan2
-import kotlin.math.cos
-import kotlin.math.hypot
-import kotlin.math.roundToInt
-import kotlin.math.sign
-import kotlin.math.sin
-import kotlin.math.sqrt
+import kotlin.math.*
 
 /**
  * A clock dial shaped like a pill, whose hour marks follow the pill's edge instead of a circle.
@@ -83,12 +71,17 @@ fun PillDial(
     val onAccent = MaterialTheme.colorScheme.onPrimary
 
     val minutes = state.selection == TimePickerSelectionMode.Minute
-    // 24-hour mode needs a second ring, exactly as Material's circular dial does: 0–11 outside,
-    // 12–23 inside. In 12-hour mode there is only ever one.
-    val rings = if (!minutes && state.is24hour) 2 else 1
+    // Keep a single ring in either mode. The 24-hour dial uses 24 smaller labels rather than
+    // placing two overlapping sets of 12 around the same pill.
+    val slotCount = if (!minutes && state.is24hour) 24 else 12
 
-    val labelStyle = remember(density) {
-        ClockFace.numerals(capHeight = 11.dp, width = 105f, weight = 500, tabular = false)
+    val labelStyle = remember(density, state.is24hour, minutes) {
+        ClockFace.numerals(
+            capHeight = if (!minutes && state.is24hour) 9.dp else 11.dp,
+            width = 105f,
+            weight = 500,
+            tabular = false,
+        )
     }
 
     val label = if (minutes) "minutes" else "hour"
@@ -100,14 +93,14 @@ fun PillDial(
                 contentDescription = "Pick the $label. Currently " +
                     if (minutes) "${state.minute} minutes" else "${state.hour} o'clock"
             }
-            .pointerInput(minutes, rings) {
-                detectTapGestures { p -> apply(state, p, size.width.toFloat(), size.height.toFloat(), rings, minutes, onHourPicked) }
+            .pointerInput(minutes, state.is24hour) {
+                detectTapGestures { p -> apply(state, p, size.width.toFloat(), size.height.toFloat(), minutes, onHourPicked) }
             }
-            .pointerInput(minutes, rings) {
+            .pointerInput(minutes, state.is24hour) {
                 detectDragGestures(
                     onDragEnd = { if (!minutes) onHourPicked() },
                 ) { change, _ ->
-                    apply(state, change.position, size.width.toFloat(), size.height.toFloat(), rings, minutes, null)
+                    apply(state, change.position, size.width.toFloat(), size.height.toFloat(), minutes, null)
                 }
             },
     ) {
@@ -121,14 +114,13 @@ fun PillDial(
 
         val margin = MARGIN_FRACTION * h
         val selectedAngle = selectedAngle(state, minutes)
-        val selectedRing = if (rings == 2 && state.hour !in 1..12) 1 else 0
-        // The tip is solved with the *selected* label's own support, so the hand ends on the
-        // numeral rather than near it; the two must use the same inset or they drift apart.
+        // The tip is solved with the selected label's own support, so the hand ends on the
+        // numeral rather than near it.
         val selectedText = if (minutes) "%02d".format(state.minute) else currentValue(state, minutes).toString()
         val tip = place(
             angle = selectedAngle,
             w = w, h = h,
-            margin = margin + selectedRing * ringStep(h),
+            margin = margin,
             half = measurer.measure(selectedText, labelStyle).size,
         )
 
@@ -142,21 +134,18 @@ fun PillDial(
         drawCircle(accent, radius = 3.dp.toPx(), center = Offset(w / 2f, h / 2f))
         drawCircle(accent, radius = PUCK_DP.dp.toPx(), center = Offset(tip.x, tip.y))
 
-        for (ring in 0 until rings) {
-            val inset = margin + ring * ringStep(h)
-            for (i in 0 until 12) {
-                val value = valueAt(i, ring, minutes, state.is24hour)
-                val angle = i * PI.toFloat() / 6f
-                val text = if (minutes) "%02d".format(value) else value.toString()
-                val laid = measurer.measure(text, labelStyle)
-                val at = place(angle, w, h, inset, laid.size)
-                val isSelected = value == currentValue(state, minutes)
-                drawText(
-                    textLayoutResult = laid,
-                    color = if (isSelected) onAccent else ink,
-                    topLeft = Offset(at.x - laid.size.width / 2f, at.y - laid.size.height / 2f),
-                )
-            }
+        for (index in 0 until slotCount) {
+            val value = valueAt(index, minutes, state.is24hour)
+            val angle = index * (2f * PI.toFloat() / slotCount)
+            val text = "%02d".format(value)
+            val laid = measurer.measure(text, labelStyle)
+            val at = place(angle, w, h, margin, laid.size)
+            val isSelected = value == currentValue(state, minutes)
+            drawText(
+                textLayoutResult = laid,
+                color = if (isSelected) onAccent else ink,
+                topLeft = Offset(at.x - laid.size.width / 2f, at.y - laid.size.height / 2f),
+            )
         }
     }
 }
@@ -166,9 +155,6 @@ private const val PILL_ASPECT = 360f / 184f
 /** Ink clearance, not anchor distance. See [place]. 20 px on the prototype's 184 px pill. */
 private const val MARGIN_FRACTION = 20f / 184f
 private const val PUCK_DP = 18f
-
-/** How far the inner ring of a 24-hour dial sits inside the outer one. */
-private fun ringStep(h: Float) = 0.20f * h
 
 private class Spoke(val x: Float, val y: Float, val nx: Float, val ny: Float)
 
@@ -235,15 +221,17 @@ private fun currentValue(state: TimePickerState, minutes: Boolean): Int = when {
     else -> (state.hour % 12).takeIf { it != 0 } ?: 12
 }
 
-private fun valueAt(index: Int, ring: Int, minutes: Boolean, is24: Boolean): Int = when {
+private fun valueAt(index: Int, minutes: Boolean, is24: Boolean): Int = when {
     minutes -> index * 5
-    is24 -> if (ring == 0) (index.takeIf { it != 0 } ?: 12) else (index + 12) % 24
+    is24 -> index
     else -> index.takeIf { it != 0 } ?: 12
 }
 
 private fun selectedAngle(state: TimePickerState, minutes: Boolean): Float =
     if (minutes) {
         state.minute * PI.toFloat() / 30f
+    } else if (state.is24hour) {
+        state.hour * (2f * PI.toFloat() / 24f)
     } else {
         (state.hour % 12) * PI.toFloat() / 6f
     }
@@ -261,7 +249,6 @@ private fun apply(
     at: Offset,
     w: Float,
     h: Float,
-    rings: Int,
     minutes: Boolean,
     onHourPicked: (() -> Unit)?,
 ) {
@@ -274,20 +261,14 @@ private fun apply(
 
     if (minutes) {
         state.minute = (turns * 60f).roundToInt() % 60
+    } else if (state.is24hour) {
+        state.hour = (turns * 24f).roundToInt() % 24
+        onHourPicked?.invoke()
     } else {
-        val h12 = (turns * 12f).roundToInt() % 12
-        state.hour = if (rings == 2 && isInnerRing(at, w, h)) (h12 + 12) % 24 else h12
+        val hourOnDial = (turns * 12f).roundToInt() % 12
+        val hourInCurrentHalf = hourOnDial % 12
+        state.hour = hourInCurrentHalf + if (state.hour >= 12) 12 else 0
         onHourPicked?.invoke()
     }
-}
-
-/** Only asked in 24-hour mode: is the press nearer the inner ring than the outer one? */
-private fun isInnerRing(at: Offset, w: Float, h: Float): Boolean {
-    val angle = atan2(at.x - w / 2f, -(at.y - h / 2f))
-    val outer = spoke(angle, w, h, MARGIN_FRACTION * h + 8f)
-    val inner = spoke(angle, w, h, MARGIN_FRACTION * h + 8f + ringStep(h))
-    val dOuter = hypot(at.x - outer.x, at.y - outer.y)
-    val dInner = hypot(at.x - inner.x, at.y - inner.y)
-    return dInner < dOuter
 }
 

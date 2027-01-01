@@ -25,10 +25,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.valarie.android.clock.core.WorldCity
+import com.valarie.android.clock.data.HomeLocationCache
 import com.valarie.android.clock.ui.rememberDeviceUses24HourFormat
 import java.time.Instant
 import java.time.ZoneId
@@ -59,6 +61,8 @@ fun AddCitySheet(
     val queryState = rememberTextFieldState()
     val query = queryState.text.toString()
     val uses24Hour = rememberDeviceUses24HourFormat()
+    val context = LocalContext.current
+    val currentPlace = remember(context) { HomeLocationCache.read(context) }
     // The home timezone is always present in the world clock but is not stored in [existing].
     // Exclude it alongside saved cities so it cannot be added a second time.
     val taken = remember(existing, home) {
@@ -100,6 +104,23 @@ fun AddCitySheet(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
             )
             LazyColumn(modifier = Modifier.fillMaxWidth().weight(1f).padding(top = 8.dp)) {
+                item(key = "current_location") {
+                    ListItem(
+                        supportingContent = {
+                            Text(currentPlace?.region?.takeIf(String::isNotBlank) ?: "Your current location")
+                        },
+                        trailingContent = {
+                            Text(
+                                localTime(home, nowUtcMillis, uses24Hour),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        },
+                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                    ) {
+                        Text(currentPlace?.city ?: "Current location")
+                    }
+                }
                 items(results, key = { it.zone.id }) { city ->
                     ListItem(
                         supportingContent = { Text(city.region) },

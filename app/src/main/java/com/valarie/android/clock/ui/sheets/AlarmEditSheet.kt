@@ -46,10 +46,12 @@ import androidx.compose.material.icons.outlined.Vibration
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ButtonGroup
 import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.FilledIconToggleButton
@@ -92,6 +94,8 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.valarie.android.clock.core.Alarm
 import com.valarie.android.clock.core.formatSentenceCase
 import com.valarie.android.clock.data.WeekStart
@@ -128,7 +132,7 @@ import java.util.Locale
  * Dismissing with Back, dragging down, or tapping the scrim closes directly when nothing changed,
  * or keeps the sheet visible and asks whether to save or discard when any field was modified.
  */
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun AlarmEditSheet(
     initial: Alarm,
@@ -508,33 +512,55 @@ fun AlarmEditSheet(
             }
 
             Spacer(Modifier.height(16.dp))
-            // Cancel removed per design: Delete (existing alarms only) sits cleanly beside Save.
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = EDGE),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            // Delete and Save share one expressive button group for existing alarms.
+            ButtonGroup(
+                overflowIndicator = { menuState -> ButtonGroupDefaults.OverflowIndicator(menuState) },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = EDGE),
+                horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
             ) {
+                val buttonGroupScope = this
                 if (onDelete != null) {
-                    FilledTonalButton(
-                        onClick = { onDelete(initial.id); onDismiss() },
-                        colors = ButtonDefaults.filledTonalButtonColors(
-                            containerColor = MaterialTheme.colorScheme.errorContainer,
-                            contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                        ),
-                        contentPadding = PaddingValues(horizontal = 18.dp),
-                        modifier = Modifier.weight(1f).height(ROW_H),
-                    ) {
-                        Icon(Icons.Outlined.Delete, contentDescription = "Delete alarm", Modifier.size(20.dp))
-                    }
+                    customItem(
+                        buttonGroupContent = {
+                            val interactionSource = remember { MutableInteractionSource() }
+                            val itemModifier = buttonGroupScope.run {
+                                Modifier.weight(1f).animateWidth(interactionSource)
+                            }
+                            FilledTonalButton(
+                                onClick = { onDelete(initial.id); onDismiss() },
+                                interactionSource = interactionSource,
+                                colors = ButtonDefaults.filledTonalButtonColors(
+                                    containerColor = MaterialTheme.colorScheme.errorContainer,
+                                    contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                                ),
+                                contentPadding = PaddingValues(horizontal = 18.dp),
+                                modifier = itemModifier.height(ROW_H),
+                            ) {
+                                Icon(Icons.Outlined.Delete, contentDescription = "Delete alarm", Modifier.size(20.dp))
+                            }
+                        },
+                        menuContent = {},
+                    )
                 }
-                Button(
-                    onClick = { commitAndClose() },
-                    contentPadding = PaddingValues(horizontal = 18.dp),
-                    modifier = Modifier.weight(if (onDelete != null) 2.4f else 1f).height(ROW_H),
-                ) {
-                    Icon(Icons.Rounded.Check, contentDescription = null, Modifier.size(20.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text("Save", style = MaterialTheme.typography.labelLargeEmphasized)
-                }
+                customItem(
+                    buttonGroupContent = {
+                        val interactionSource = remember { MutableInteractionSource() }
+                        val itemModifier = buttonGroupScope.run {
+                            Modifier.weight(1f).animateWidth(interactionSource)
+                        }
+                        Button(
+                            onClick = { commitAndClose() },
+                            interactionSource = interactionSource,
+                            contentPadding = PaddingValues(horizontal = 18.dp),
+                            modifier = itemModifier.height(ROW_H),
+                        ) {
+                            Icon(Icons.Rounded.Check, contentDescription = null, Modifier.size(20.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text("Save", style = MaterialTheme.typography.labelLargeEmphasized)
+                        }
+                    },
+                    menuContent = {},
+                )
             }
         }
     }
@@ -569,31 +595,62 @@ fun AlarmEditSheet(
     }
 
     if (showDiscardDialog) {
-        AlertDialog(
-            onDismissRequest = { showDiscardDialog = false },
-            title = { Text("Save changes?") },
-            text = { Text("You have unsaved changes to this alarm. Do you want to save or discard them?") },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showDiscardDialog = false
-                        commitAndClose()
-                    }
+        Dialog(
+            onDismissRequest = {},
+            properties = DialogProperties(
+                dismissOnBackPress = false,
+                dismissOnClickOutside = false,
+            ),
+        ) {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(28.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                tonalElevation = 6.dp,
+            ) {
+                Column(
+                    Modifier.fillMaxWidth().padding(24.dp),
                 ) {
-                    Text("Save")
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = {
-                        showDiscardDialog = false
-                        onDismiss()
+                    Text("Save changes?", style = MaterialTheme.typography.headlineSmall)
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        "You have unsaved changes to this alarm. Do you want to save or discard them?",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        TextButton(
+                            onClick = {
+                                showDiscardDialog = false
+                                onDismiss()
+                            },
+                        ) {
+                            Text("Discard")
+                        }
+                        TextButton(
+                            onClick = {
+                                showDiscardDialog = false
+                                commitAndClose()
+                            },
+                        ) {
+                            Text("Save")
+                        }
                     }
-                ) {
-                    Text("Discard")
+                    Spacer(Modifier.height(8.dp))
+                    Button(
+                        onClick = { showDiscardDialog = false },
+                        modifier = Modifier.fillMaxWidth().height(ROW_H),
+                    ) {
+                        Text("Continue editing")
+                    }
                 }
-            },
-        )
+            }
+        }
     }
 }
 

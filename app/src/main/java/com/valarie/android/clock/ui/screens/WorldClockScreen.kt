@@ -54,6 +54,7 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -63,6 +64,8 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.valarie.android.clock.core.WorldCity
 import com.valarie.android.clock.data.CityWeather
+import com.valarie.android.clock.data.HomeLocationCache
+import com.valarie.android.clock.data.HomeLocationPlace
 import com.valarie.android.clock.data.WeatherRepository
 import com.valarie.android.clock.data.WorldClockSettings
 import com.valarie.android.clock.ui.rememberDeviceUses24HourFormat
@@ -93,25 +96,24 @@ import kotlinx.coroutines.withContext
  */
 private const val ROW_HEIGHT_DP = 112
 
-private data class GpsPlace(val city: String, val region: String)
-
 @SuppressLint("MissingPermission")
 @Composable
-private fun rememberGpsPlace(active: Boolean): GpsPlace? {
+private fun rememberHomeLocationPlace(active: Boolean): HomeLocationPlace? {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val locationManager = remember(context) {
         context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
     }
-    var gpsEnabled by remember(locationManager) {
-        mutableStateOf(isGpsListeningEnabled(locationManager))
+    var locationEnabled by remember(locationManager) {
+        mutableStateOf(isDeviceLocationEnabled(locationManager))
     }
     var hasLocationPermission by remember(context) {
         mutableStateOf(hasWorldClockLocationPermission(context))
     }
     var permissionRequested by rememberSaveable { mutableStateOf(false) }
     var currentLocation by remember(context) { mutableStateOf<Location?>(null) }
-    var gpsPlace by remember(context) { mutableStateOf<GpsPlace?>(null) }
+    var providerRevision by remember(locationManager) { mutableIntStateOf(0) }
+    var gpsPlace by remember(context) { mutableStateOf(HomeLocationCache.read(context)) }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
@@ -121,8 +123,8 @@ private fun rememberGpsPlace(active: Boolean): GpsPlace? {
         result[Manifest.permission.ACCESS_COARSE_LOCATION] == true
     }
 
-    LaunchedEffect(active, gpsEnabled, hasLocationPermission, permissionRequested) {
-        if (active && gpsEnabled && !hasLocationPermission && !permissionRequested) {
+    LaunchedEffect(active, locationEnabled, hasLocationPermission, permissionRequested) {
+        if (active && locationEnabled && !hasLocationPermission && !permissionRequested) {
             permissionRequested = true
             permissionLauncher.launch(
                 arrayOf(
@@ -136,7 +138,7 @@ private fun rememberGpsPlace(active: Boolean): GpsPlace? {
     DisposableEffect(lifecycleOwner, locationManager) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
-                gpsEnabled = isGpsListeningEnabled(locationManager)
+                locationEnabled = isDeviceLocationEnabled(locationManager)
                 hasLocationPermission = hasWorldClockLocationPermission(context)
             }
         }
@@ -144,15 +146,22 @@ private fun rememberGpsPlace(active: Boolean): GpsPlace? {
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    DisposableEffect(active, locationManager, gpsEnabled, hasLocationPermission) {
-        if (!active || !gpsEnabled || !hasLocationPermission) {
+    DisposableEffect(active, locationManager, locationEnabled, hasLocationPermission, providerRevision) {
+        if (!active || !locationEnabled || !hasLocationPermission) {
             currentLocation = null
             onDispose {}
         } else {
+            val gpsProviderEnabled = runCatching {
+                locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)
+            }.getOrDefault(false)
+            val networkProviderEnabled = runCatching {
+                locationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)
+            }.getOrDefault(false)
             val provider = when {
-                hasFineWorldClockLocationPermission(context) -> LocationManager.GPS_PROVIDER
-                runCatching { locationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER) }
-                .getOrDefault(false) -> LocationManager.NETWORK_PROVIDER
+                hasFineWorldClockLocationPermission(context) && gpsProviderEnabled ->
+                    LocationManager.GPS_PROVIDER
+                networkProviderEnabled -> LocationManager.NETWORK_PROVIDER
+                gpsProviderEnabled -> LocationManager.GPS_PROVIDER
                 else -> null
             }
             if (provider == null) {
@@ -165,14 +174,14 @@ private fun rememberGpsPlace(active: Boolean): GpsPlace? {
                     }
 
                     override fun onProviderDisabled(providerName: String) {
-                        if (providerName == LocationManager.GPS_PROVIDER) {
-                            gpsEnabled = false
-                            currentLocation = null
-                        }
+                        currentLocation = null
+                        locationEnabled = isDeviceLocationEnabled(locationManager)
+                        providerRevision += 1
                     }
 
                     override fun onProviderEnabled(providerName: String) {
-                        gpsEnabled = isGpsListeningEnabled(locationManager)
+                        locationEnabled = isDeviceLocationEnabled(locationManager)
+                        providerRevision += 1
                     }
                 }
 
@@ -194,20 +203,21 @@ private fun rememberGpsPlace(active: Boolean): GpsPlace? {
 
     val location = currentLocation
     LaunchedEffect(location?.latitude, location?.longitude) {
-        gpsPlace = if (location == null) {
-            null
-        } else {
-            withContext(Dispatchers.IO) { reverseGeocodeWorldClockPlace(context, location) }
+        if (location != null) {
+            val resolved = withContext(Dispatchers.IO) {
+                reverseGeocodeWorldClockPlace(context, location)
+            }
+            if (resolved != null) {
+                gpsPlace = resolved
+                HomeLocationCache.write(context, resolved)
+            }
         }
     }
     return gpsPlace
 }
 
-private fun isGpsListeningEnabled(locationManager: LocationManager): Boolean =
-runCatching {
-    LocationManagerCompat.isLocationEnabled(locationManager) &&
-    locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)
-}.getOrDefault(false)
+private fun isDeviceLocationEnabled(locationManager: LocationManager): Boolean =
+runCatching { LocationManagerCompat.isLocationEnabled(locationManager) }.getOrDefault(false)
 
 private fun hasWorldClockLocationPermission(context: Context): Boolean =
 hasFineWorldClockLocationPermission(context) ||
@@ -223,7 +233,7 @@ ContextCompat.checkSelfPermission(
 ) == PackageManager.PERMISSION_GRANTED
 
 @Suppress("DEPRECATION")
-private fun reverseGeocodeWorldClockPlace(context: Context, location: Location): GpsPlace? {
+private fun reverseGeocodeWorldClockPlace(context: Context, location: Location): HomeLocationPlace? {
     if (!Geocoder.isPresent()) return null
     val address = runCatching {
         Geocoder(context, Locale.getDefault())
@@ -235,7 +245,7 @@ private fun reverseGeocodeWorldClockPlace(context: Context, location: Location):
     ?: address.adminArea
     ?: return null
     val region = address.countryName ?: address.adminArea.orEmpty()
-    return GpsPlace(city = city, region = region)
+    return HomeLocationPlace(city = city, region = region)
 }
 
 @Composable
@@ -254,15 +264,15 @@ fun WorldClockScreen(
     val measurer = rememberTextMeasurer()
     val listState = rememberLazyListState()
     val density = LocalDensity.current
-    var collapse by remember { mutableFloatStateOf(0f) }
-    val gpsPlace = rememberGpsPlace(isActive)
-    val homeCity = remember(cities, home, gpsPlace) {
-        val savedHomeCity = cities.firstOrNull { it.zone == home }
+    val collapseState = remember { mutableFloatStateOf(0f) }
+    val gpsPlace = rememberHomeLocationPlace(isActive)
+    val homeCity = remember(home, gpsPlace) {
         WorldCity(
             zone = home,
-            city = gpsPlace?.city ?: savedHomeCity?.city ?: homeLocationName(home, cities),
-            region = gpsPlace?.region?.takeIf { it.isNotBlank() }
-            ?: savedHomeCity?.region.orEmpty(),
+            // A timezone is not a reliable city name. Keep a real reverse-geocoded location
+            // offline, and avoid claiming the user is in whichever city names the timezone.
+            city = gpsPlace?.city ?: "Current location",
+            region = gpsPlace?.region.orEmpty(),
         )
     }
     val displayCities = remember(cities, home, homeCity) {
@@ -288,17 +298,18 @@ fun WorldClockScreen(
     val shimmer = rememberWorldClockShimmerBrush()
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
-        val collapsedHeaderHeight = 64.dp
+        val collapsedHeaderHeight = 68.dp
         val dialSize = (maxWidth - 108.dp).coerceAtLeast(0.dp)
-        val expandedHeaderHeight = (dialSize + 12.dp).coerceAtLeast(collapsedHeaderHeight)
+        val expandedHeaderHeight = (dialSize + 16.dp).coerceAtLeast(collapsedHeaderHeight)
         val collapseDistance = (expandedHeaderHeight - collapsedHeaderHeight).coerceAtLeast(0.dp)
         val collapseRangePx = with(density) { collapseDistance.toPx() }.coerceAtLeast(1f)
         val scrollConnection = remember(listState, collapseRangePx) {
             object : NestedScrollConnection {
                 private fun consume(deltaY: Float): Offset {
-                    val oldCollapse = collapse
-                    collapse = (collapse - deltaY / collapseRangePx).coerceIn(0f, 1f)
-                    return Offset(0f, (oldCollapse - collapse) * collapseRangePx)
+                    val oldCollapse = collapseState.floatValue
+                    val nextCollapse = (oldCollapse - deltaY / collapseRangePx).coerceIn(0f, 1f)
+                    collapseState.floatValue = nextCollapse
+                    return Offset(0f, (oldCollapse - nextCollapse) * collapseRangePx)
                 }
 
                 override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset = when {
@@ -312,8 +323,32 @@ fun WorldClockScreen(
                     available: Offset,
                     source: NestedScrollSource,
                 ): Offset = if (available.y > 0f) consume(available.y) else Offset.Zero
+
+                override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
+                    val current = collapseState.floatValue
+                    if (current > 0f && current < 1f) {
+                        val target = when {
+                            available.y < -300f -> 1f
+                            available.y > 300f -> 0f
+                            current >= 0.5f -> 1f
+                            else -> 0f
+                        }
+                        animate(
+                            initialValue = current,
+                            targetValue = target,
+                            animationSpec = spring(
+                                dampingRatio = Spring.DampingRatioNoBouncy,
+                                stiffness = Spring.StiffnessMediumLow,
+                            ),
+                        ) { value, _ ->
+                            collapseState.floatValue = value
+                        }
+                    }
+                    return Velocity.Zero
+                }
             }
         }
+        val collapse = collapseState.floatValue.coerceIn(0f, 1f)
         val headerHeight = expandedHeaderHeight - collapseDistance * collapse
 
         Column(
@@ -329,7 +364,8 @@ fun WorldClockScreen(
                 modifier = Modifier
                 .fillMaxWidth()
                 .height(headerHeight)
-                .clipToBounds(),
+                .clipToBounds()
+                .padding(8.dp),
             ) {
                 // Keep the dial at its natural drawing size and scale the whole layer from the top
                 // center, so hands, labels, and strokes shrink together instead of being redrawn smaller.
@@ -349,7 +385,6 @@ fun WorldClockScreen(
                     measurer = measurer,
                     modifier = Modifier
                     .align(Alignment.TopCenter)
-                    .padding(top = 4.dp)
                     .size(dialSize)
                     .graphicsLayer {
                         scaleX = analogueScale
@@ -361,7 +396,7 @@ fun WorldClockScreen(
                 val digitalModifier = Modifier
                 .align(Alignment.TopCenter)
                 .fillMaxWidth()
-                .padding(top = 8.dp + dialSize * 0.5f * (1f - collapse))
+                .padding(top = dialSize * 0.5f * (1f - collapse))
                 .graphicsLayer { alpha = digitalAlpha }
                 if (isLoading || home.id !in loadedWeatherZones) {
                     CompactWorldClockTimeSkeleton(
@@ -633,7 +668,7 @@ private fun CompactWorldClockTime(
             color = accent,
         )
         Box(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().height(capHeight + 6.dp),
             contentAlignment = Alignment.Center,
         ) {
             Row(
@@ -681,15 +716,6 @@ private fun CompactWorldClockTime(
             }
         }
     }
-}
-
-private fun homeLocationName(home: ZoneId, cities: List<WorldCity>): String {
-    val savedHomeCity = cities.firstOrNull { it.zone == home }?.city
-    val rawName = savedHomeCity ?: home.id.substringAfterLast('/').replace('_', ' ')
-    val locale = Locale.getDefault()
-    return rawName.split(' ')
-    .filter(String::isNotBlank)
-    .joinToString(" ") { word -> word.replaceFirstChar { it.titlecase(locale) } }
 }
 
 private fun cityRowShape(index: Int, count: Int): RoundedCornerShape {

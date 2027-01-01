@@ -17,6 +17,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
@@ -37,12 +39,10 @@ import androidx.compose.material.icons.rounded.Public as PublicFilled
 import androidx.compose.material.icons.rounded.Timer as TimerFilled
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.foundation.background
 import androidx.compose.ui.draw.clipToBounds
@@ -59,7 +59,6 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -71,7 +70,6 @@ import androidx.graphics.shapes.star
 import androidx.graphics.shapes.toPath
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.valarie.android.clock.R
 import com.valarie.android.clock.alarm.Notifications
 import com.valarie.android.clock.core.Alarm
 import com.valarie.android.clock.core.WorldCity
@@ -273,9 +271,9 @@ fun MainPage(startTab: String? = null, vm: ClockViewModel = viewModel()) {
             title = {
               val isAlarms = tab == Tab.ALARMS
               val f = if (isAlarms) alarmCollapseFraction else 0f
-              // Keep the title full size while the next-alarm pill is expanded. Only collapse
-              // the title during the pill's final approach into the app bar.
-              val titleCollapse = if (isAlarms) ((f - 0.72f) / 0.28f).coerceIn(0f, 1f) else 0f
+              // Fade the title as the pill begins moving into the app bar so the two never
+              // compete for the same vertical space during the collapse gesture.
+              val titleCollapse = if (isAlarms) (f / 0.36f).coerceIn(0f, 1f) else 0f
               val titleAlpha = 1f - titleCollapse
               val interaction = remember { MutableInteractionSource() }
               Text(
@@ -285,8 +283,8 @@ fun MainPage(startTab: String? = null, vm: ClockViewModel = viewModel()) {
                 .graphicsLayer {
                   alpha = titleAlpha
                   if (isAlarms) {
-                    translationY = -titleCollapse * 28.dp.toPx()
-                    val s = lerp(1f, 0.88f, titleCollapse)
+                    translationY = -titleCollapse * 16.dp.toPx()
+                    val s = lerp(1f, 0.94f, titleCollapse)
                     scaleX = s
                     scaleY = s
                     transformOrigin = TransformOrigin(0f, 0.5f)
@@ -404,11 +402,17 @@ fun MainPage(startTab: String? = null, vm: ClockViewModel = viewModel()) {
               enter = slideInVertically(
                 animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
                 initialOffsetY = { it + (it / 2) },
-              ) + fadeIn(animationSpec = MaterialTheme.motionScheme.fastEffectsSpec()),
+              ) + scaleIn(
+                 initialScale = 0.92f,
+                 animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+               ) + fadeIn(animationSpec = MaterialTheme.motionScheme.fastEffectsSpec()),
               exit = slideOutVertically(
                 animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
                 targetOffsetY = { it + (it / 2) },
-              ) + fadeOut(animationSpec = MaterialTheme.motionScheme.fastEffectsSpec()),
+              ) + scaleOut(
+                 targetScale = 0.92f,
+                 animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+               ) + fadeOut(animationSpec = MaterialTheme.motionScheme.fastEffectsSpec()),
               modifier = Modifier
               .align(Alignment.BottomCenter)
               .padding(bottom = DOCK_CLEARANCE + navBarBottom),
@@ -431,7 +435,7 @@ fun MainPage(startTab: String? = null, vm: ClockViewModel = viewModel()) {
       // directly into the TopAppBar slot alongside the Cookie settings button.
       if (alarmsPageVisibility > 0.001f) {
         val f = alarmCollapseFraction
-        val topBarH = 64.dp
+        val topBarH = 60.dp
         val expandedY = topBarH + NEXT_ALARM_TOP_GAP
         val collapsedY = (topBarH - NEXT_ALARM_COLLAPSED_HEIGHT) / 2
         val currentY = lerpDp(expandedY, collapsedY, f)

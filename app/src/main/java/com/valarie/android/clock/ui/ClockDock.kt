@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
@@ -39,7 +40,6 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.lerp
 import kotlin.math.roundToInt
 
 /**
@@ -103,9 +103,9 @@ fun ClockDock(
                 modifier = Modifier.selectableGroup(),
             ) {
                 Row(
-                    modifier = Modifier.padding(8.dp),
+                    modifier = Modifier.padding(10.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     destinations.forEach { d ->
                         DockItem(tab = d, selected = d == selected, dark = dark, onClick = { onSelect(d) })
@@ -250,10 +250,10 @@ private fun PlusButton(visible: Boolean, label: String, isVertical: Boolean, onC
                 onClick = onClick,
                 containerColor = MaterialTheme.colorScheme.tertiaryContainer,
                 contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-                shape = RoundedCornerShape(lerp(FAB_SIZE / 2, FAB_CORNER, grow)),
+                shape = CircleShape,
                 modifier = Modifier
                     .size(FAB_SIZE)
-                    .graphicsLayer { scaleX = grow; scaleY = grow },
+                    .graphicsLayer { scaleX = grow; scaleY = grow; alpha = grow },
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Add,
@@ -286,5 +286,4 @@ private val ITEM_SIZE = 52.dp
 private val ICON_SIZE = 24.dp
 
 private val FAB_SIZE = DOCK_HEIGHT
-private val FAB_CORNER = 24.dp
 private val FAB_GAP = 10.dp

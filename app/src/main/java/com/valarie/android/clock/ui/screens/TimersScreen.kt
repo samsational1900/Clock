@@ -4,6 +4,9 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
@@ -184,6 +187,18 @@ private fun ButtonGroupScope.PresetButton(
     onClick: () -> Unit,
 ) {
     val interactionSource = remember(minutes) { MutableInteractionSource() }
+    val containerColor = animateColorAsState(
+        targetValue = if (selected) MaterialTheme.colorScheme.primaryContainer
+        else MaterialTheme.colorScheme.surfaceContainerHigh,
+        animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+        label = "timerPresetContainer-$minutes",
+    ).value
+    val contentColor = animateColorAsState(
+        targetValue = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
+        else MaterialTheme.colorScheme.onSurfaceVariant,
+        animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+        label = "timerPresetContent-$minutes",
+    ).value
     FilledTonalButton(
         onClick = onClick,
         interactionSource = interactionSource,
@@ -198,21 +213,13 @@ private fun ButtonGroupScope.PresetButton(
             color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f),
         ),
         colors = ButtonDefaults.filledTonalButtonColors(
-            containerColor = if (selected) {
-                MaterialTheme.colorScheme.primaryContainer
-            } else {
-                MaterialTheme.colorScheme.surfaceContainerHigh
-            },
-            contentColor = if (selected) {
-                MaterialTheme.colorScheme.onPrimaryContainer
-            } else {
-                MaterialTheme.colorScheme.onSurfaceVariant
-            },
+            containerColor = containerColor,
+            contentColor = contentColor,
         ),
         contentPadding = PaddingValues(horizontal = 2.dp),
     ) {
         Text(
-            text = "$minutes min",
+            text = if (minutes == 60) "1 hour" else "$minutes min",
             style = MaterialTheme.typography.labelLarge,
             maxLines = 1,
         )
