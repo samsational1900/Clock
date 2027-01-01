@@ -147,6 +147,8 @@ class AlarmService : Service() {
     }
 
     private fun play(uri: Uri, gradualSeconds: Int = 0) {
+        // "silent" is a deliberate choice, not a broken URI to fall back from.
+        if (uri.toString() == com.valarie.android.clock.ui.sheets.SILENT) return
         val startVol = if (gradualSeconds > 0) 0.05f else 1f
         runCatching {
             player = MediaPlayer().apply {

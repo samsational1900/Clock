@@ -43,7 +43,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
@@ -99,81 +98,10 @@ fun StopwatchScreen(
     val collapseRangePx = with(density) { 180.dp.toPx() }
     val collapseState = remember { mutableFloatStateOf(0f) }
     val lapCount = stopwatch.laps.size
-    val canScrollLaps by remember(listState, lapCount) {
-        derivedStateOf {
-            lapCount > 0 &&
-                (listState.canScrollForward || listState.canScrollBackward ||
-                    listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0)
-        }
-    }
 
     LaunchedEffect(lapCount) {
         if (lapCount > 0) {
             listState.animateScrollToItem(0)
-        }
-    }
-
-    // If laps are removed so they no longer overflow, smoothly return to expanded state.
-    LaunchedEffect(canScrollLaps) {
-        if (!canScrollLaps && collapseState.floatValue > 0f) {
-            animate(
-                initialValue = collapseState.floatValue,
-                targetValue = 0f,
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioNoBouncy,
-                    stiffness = Spring.StiffnessMediumLow,
-                ),
-            ) { value, _ -> collapseState.floatValue = value }
-        }
-    }
-
-    val nestedScrollConnection = remember(collapseRangePx, listState, canScrollLaps) {
-        object : NestedScrollConnection {
-            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                if (source != NestedScrollSource.UserInput) return Offset.Zero
-                val current = collapseState.floatValue
-                // Update in the scroll callback itself so every drag delta is reflected exactly
-                // once. Queuing one coroutine per pointer event can reorder or skip these values.
-                if (available.y < 0f && current < 1f && canScrollLaps) {
-                    val delta = -available.y / collapseRangePx
-                    val next = (current + delta).coerceIn(0f, 1f)
-                    val consumedY = -(next - current) * collapseRangePx
-                    collapseState.floatValue = next
-                    return Offset(0f, consumedY)
-                }
-                // Only expand on downward drag once the lap list is back at the top.
-                if (available.y > 0f && current > 0f &&
-                    listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0
-                ) {
-                    val delta = -available.y / collapseRangePx
-                    val next = (current + delta).coerceIn(0f, 1f)
-                    val consumedY = -(next - current) * collapseRangePx
-                    collapseState.floatValue = next
-                    return Offset(0f, consumedY)
-                }
-                return Offset.Zero
-            }
-
-            override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
-                val current = collapseState.floatValue
-                if (current > 0f && current < 1f) {
-                    val target = when {
-                        available.y < -300f && canScrollLaps -> 1f
-                        available.y > 300f -> 0f
-                        current >= 0.5f && canScrollLaps -> 1f
-                        else -> 0f
-                    }
-                    animate(
-                        initialValue = current,
-                        targetValue = target,
-                        animationSpec = spring(
-                            dampingRatio = Spring.DampingRatioNoBouncy,
-                            stiffness = Spring.StiffnessMediumLow,
-                        ),
-                    ) { value, _ -> collapseState.floatValue = value }
-                }
-                return Velocity.Zero
-            }
         }
     }
 
@@ -185,8 +113,7 @@ fun StopwatchScreen(
             .padding(
                 top = contentPadding.calculateTopPadding(),
                 bottom = contentPadding.calculateBottomPadding(),
-            )
-            .nestedScroll(nestedScrollConnection),
+            ),
     ) {
         BoxWithConstraints(
             modifier = Modifier.fillMaxWidth().weight(1f),
@@ -195,13 +122,90 @@ fun StopwatchScreen(
             // below it, but their count must not squeeze the clock until it overlaps the rows.
             val minimumHeaderHeight = READOUT_CAP * 3 + STACK_GAP * 2 + 12.dp
             val availableForRows = (maxHeight - minimumHeaderHeight).coerceAtLeast(0.dp)
-            val rowsThatFit = (LAP_ROW_HEIGHT + LAP_GAP) * stopwatch.laps.size.toFloat()
+            val rowsThatFit = (LAP_ROW_HEIGHT + LAP_GAP) * lapCount.toFloat()
             val lapAreaHeight = rowsThatFit.coerceAtMost(availableForRows)
             val expandedHeaderHeight = (maxHeight - lapAreaHeight).coerceAtLeast(0.dp)
             val collapsedHeaderHeight = expandedHeaderHeight.coerceAtMost(COLLAPSED_HEADER_HEIGHT)
             val headerHeight = lerpDp(expandedHeaderHeight, collapsedHeaderHeight, collapse)
 
-            Column(Modifier.fillMaxSize()) {
+            // Require enough laps to fill most of the collapsed viewport before enabling the
+            // readout collapse so short lists do not trigger a partial or snapping animation.
+            val totalLapContentHeight = if (lapCount > 0) {
+                (LAP_ROW_HEIGHT + LAP_GAP) * lapCount - LAP_GAP
+            } else {
+                0.dp
+            }
+            val collapsedViewportHeight = (maxHeight - COLLAPSED_HEADER_HEIGHT).coerceAtLeast(1.dp)
+            val canCollapseLaps = lapCount >= MIN_LAPS_TO_COLLAPSE &&
+                totalLapContentHeight >= collapsedViewportHeight * MIN_LAP_COLLAPSE_RATIO &&
+                rowsThatFit > availableForRows
+
+            // If laps are removed so they no longer meet the threshold, return to expanded state.
+            LaunchedEffect(canCollapseLaps) {
+                if (!canCollapseLaps && collapseState.floatValue > 0f) {
+                    animate(
+                        initialValue = collapseState.floatValue,
+                        targetValue = 0f,
+                        animationSpec = spring(
+                            dampingRatio = Spring.DampingRatioNoBouncy,
+                            stiffness = Spring.StiffnessMediumLow,
+                        ),
+                    ) { value, _ -> collapseState.floatValue = value }
+                }
+            }
+
+            val nestedScrollConnection = remember(collapseRangePx, listState, canCollapseLaps) {
+                object : NestedScrollConnection {
+                    override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                        if (source != NestedScrollSource.UserInput) return Offset.Zero
+                        val current = collapseState.floatValue
+                        // Update in the scroll callback itself so every drag delta is reflected
+                        // exactly once. Queuing one coroutine per pointer event can reorder or
+                        // skip these values.
+                        if (available.y < 0f && current < 1f && canCollapseLaps) {
+                            val delta = -available.y / collapseRangePx
+                            val next = (current + delta).coerceIn(0f, 1f)
+                            val consumedY = -(next - current) * collapseRangePx
+                            collapseState.floatValue = next
+                            return Offset(0f, consumedY)
+                        }
+                        // Only expand on downward drag once the lap list is back at the top.
+                        if (available.y > 0f && current > 0f &&
+                            listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0
+                        ) {
+                            val delta = -available.y / collapseRangePx
+                            val next = (current + delta).coerceIn(0f, 1f)
+                            val consumedY = -(next - current) * collapseRangePx
+                            collapseState.floatValue = next
+                            return Offset(0f, consumedY)
+                        }
+                        return Offset.Zero
+                    }
+
+                    override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
+                        val current = collapseState.floatValue
+                        if (current > 0f && current < 1f) {
+                            val target = when {
+                                available.y < -300f && canCollapseLaps -> 1f
+                                available.y > 300f -> 0f
+                                current >= 0.5f && canCollapseLaps -> 1f
+                                else -> 0f
+                            }
+                            animate(
+                                initialValue = current,
+                                targetValue = target,
+                                animationSpec = spring(
+                                    dampingRatio = Spring.DampingRatioNoBouncy,
+                                    stiffness = Spring.StiffnessMediumLow,
+                                ),
+                            ) { value, _ -> collapseState.floatValue = value }
+                        }
+                        return Velocity.Zero
+                    }
+                }
+            }
+
+            Column(Modifier.fillMaxSize().nestedScroll(nestedScrollConnection)) {
                 Box(
                     modifier = Modifier.fillMaxWidth().height(headerHeight),
                     contentAlignment = Alignment.Center,
@@ -399,7 +403,7 @@ private fun StopwatchControls(
     val startStop: @Composable (Boolean, MutableInteractionSource?) -> Unit = { compact, interactionSource ->
         AnimatedContent(
             targetState = running,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxWidth().height(ROW_HEIGHT),
             transitionSpec = {
                 (
                     fadeIn(tween(durationMillis = 160, easing = FastOutSlowInEasing)) +
@@ -570,6 +574,8 @@ private val START_BUTTON_HEIGHT = 76.dp
 
 private val LAP_ROW_HEIGHT = 48.dp
 private val LAP_GAP = 4.dp
+private const val MIN_LAPS_TO_COLLAPSE = 8
+private const val MIN_LAP_COLLAPSE_RATIO = 0.9f
 
 @Composable
 private fun LapRow(lap: Lap, isFastest: Boolean, isSlowest: Boolean) {

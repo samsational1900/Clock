@@ -101,6 +101,8 @@ import com.valarie.android.clock.core.formatSentenceCase
 import com.valarie.android.clock.data.WeekStart
 import com.valarie.android.clock.data.order
 import com.valarie.android.clock.ui.rememberDeviceUses24HourFormat
+import com.valarie.android.clock.ui.sound.AlarmSoundActivity
+import com.valarie.android.clock.ui.sound.soundTitle
 import com.valarie.android.clock.ui.theme.Numerals
 import java.time.DayOfWeek
 import java.time.Instant
@@ -233,17 +235,11 @@ fun AlarmEditSheet(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
-            val picked: Uri? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                result.data?.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI, Uri::class.java)
-            } else {
-                @Suppress("DEPRECATION")
-                result.data?.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
-            }
-            // A null pick is "Silent", which is a legitimate choice and must be distinguishable
-            // from "unset". Storing the literal string keeps that difference in one nullable field.
-            soundUri = picked?.toString() ?: SILENT
+            // Null means the default alarm; SILENT is stored literally.
+            soundUri = result.data?.getStringExtra(AlarmSoundActivity.EXTRA_SOUND_URI)
         }
     }
+    val soundContext = LocalContext.current
 
     ModalBottomSheet(onDismissRequest = { requestDismiss() }, sheetState = sheetState) {
         Column(
@@ -409,17 +405,7 @@ fun AlarmEditSheet(
                         modifier = Modifier
                         .fillMaxWidth()
                         .clickable {
-                            ringtonePicker.launch(
-                                Intent(RingtoneManager.ACTION_RINGTONE_PICKER)
-                                .putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALARM)
-                                .putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, "Alarm sound")
-                                .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
-                                .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, true)
-                                .putExtra(
-                                    RingtoneManager.EXTRA_RINGTONE_EXISTING_URI,
-                                    soundUri?.takeIf { it != SILENT }?.let(Uri::parse),
-                                )
-                            )
+                            ringtonePicker.launch(AlarmSoundActivity.intent(soundContext, soundUri))
                         }
                         .padding(horizontal = 14.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -822,9 +808,7 @@ private fun ringtoneName(uri: String?): String {
         when {
             uri == null -> "Default"
             uri == SILENT -> "Silent"
-            else -> runCatching {
-                RingtoneManager.getRingtone(context, Uri.parse(uri))?.getTitle(context)
-            }.getOrNull() ?: "Default"
+            else -> soundTitle(context, uri)
         }
     }
 }

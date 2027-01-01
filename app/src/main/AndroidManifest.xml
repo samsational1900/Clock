@@ -90,6 +90,12 @@
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode|density|fontScale"
             android:theme="@style/Theme.Clock" />
 
+        <activity
+            android:name=".ui.sound.AlarmSoundActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode|density|fontScale"
+            android:theme="@style/Theme.Clock" />
+
         <service
             android:name=".alarm.AlarmService"
             android:exported="false"

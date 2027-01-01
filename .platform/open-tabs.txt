@@ -1,10 +1,5 @@
 #v2
-7
-/storage/emulated/0/Android/data/com.tyron.code/files/codeassist/projects/clock/app/src/main/AndroidManifest.xml	0	128	text
-/storage/emulated/0/Android/data/com.tyron.code/files/codeassist/projects/clock/app/src/main/res/drawable/ic_stat_alarm.xml	0	0	text
-/storage/emulated/0/Android/data/com.tyron.code/files/codeassist/projects/clock/app/src/main/res/drawable/ic_launcher_foreground.xml	0	16	text
-/storage/emulated/0/Android/data/com.tyron.code/files/codeassist/projects/clock/app/src/main/java/com/valarie/android/clock/ui/AlarmsPreview.kt	0	0	text
-/storage/emulated/0/Android/data/com.tyron.code/files/codeassist/projects/clock/app/src/main/java/com/valarie/android/clock/ui/screens/Winder.kt	0	0	text
-/storage/emulated/0/Android/data/com.tyron.code/files/codeassist/projects/clock/app/src/main/java/com/valarie/android/clock/ui/sheets/Rows.kt	0	35	text
-/storage/emulated/0/Android/data/com.tyron.code/files/codeassist/projects/clock/app/src/main/java/com/valarie/android/clock/ui/sheets/PillDial.kt	0	0	text
-/storage/emulated/0/Android/data/com.tyron.code/files/codeassist/projects/clock/app/src/main/java/com/valarie/android/clock/ui/screens/StackedDigits.kt	0	0	text
+2
+/storage/emulated/0/Android/data/com.tyron.code/files/codeassist/projects/clock/app/src/main/java/com/valarie/android/clock/widget/FaceRenderer.kt	0	0	text
+/storage/emulated/0/Android/data/com.tyron.code/files/codeassist/projects/clock/app/src/main/java/com/valarie/android/clock/ui/theme/Palettes.kt	0	0	text
+/storage/emulated/0/Android/data/com.tyron.code/files/codeassist/projects/clock/app/src/main/java/com/valarie/android/clock/ui/theme/Theme.kt	0	33	text

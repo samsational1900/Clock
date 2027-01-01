@@ -2,6 +2,7 @@ package com.valarie.android.clock.ui
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.keyframes
@@ -235,47 +236,74 @@ private fun DockItem(tab: Tab, selected: Boolean, dark: Boolean, onClick: () -> 
 
 @Composable
 private fun PlusButton(visible: Boolean, label: String, isVertical: Boolean, onClick: () -> Unit) {
-    val spec = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
-    val grow by animateFloatAsState(if (visible) 1f else 0f, spec, label = "plusGrow")
-    val glyph by animateFloatAsState(
+    val space by animateFloatAsState(
         targetValue = if (visible) 1f else 0f,
-        animationSpec = tween(durationMillis = 110),
-        label = "plusGlyph",
+        animationSpec = tween(
+            durationMillis = if (visible) 260 else 220,
+            delayMillis = if (visible) 0 else 40,
+            easing = FastOutSlowInEasing,
+        ),
+        label = "plusSpace",
     )
-    if (grow <= 0.001f) return
+    val visibility by animateFloatAsState(
+        targetValue = if (visible) 1f else 0f,
+        animationSpec = tween(
+            durationMillis = if (visible) 220 else 140,
+            delayMillis = if (visible) 40 else 0,
+            easing = FastOutSlowInEasing,
+        ),
+        label = "plusVisibility",
+    )
+    val scale by animateFloatAsState(
+        targetValue = if (visible) 1f else 0.72f,
+        animationSpec = tween(
+            durationMillis = if (visible) 260 else 180,
+            delayMillis = if (visible) 30 else 0,
+            easing = FastOutSlowInEasing,
+        ),
+        label = "plusScale",
+    )
 
     Layout(
         content = {
             FloatingActionButton(
-                onClick = onClick,
+                onClick = { if (visible) onClick() },
                 containerColor = MaterialTheme.colorScheme.tertiaryContainer,
                 contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
                 shape = CircleShape,
                 modifier = Modifier
                     .size(FAB_SIZE)
-                    .graphicsLayer { scaleX = grow; scaleY = grow; alpha = grow },
+                    .graphicsLayer {
+                        scaleX = scale
+                        scaleY = scale
+                        alpha = visibility.coerceIn(0f, 1f)
+                    },
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Add,
                     contentDescription = label,
-                    modifier = Modifier
-                        .size(28.dp)
-                        .graphicsLayer { scaleX = glyph; scaleY = glyph; alpha = glyph },
+                    modifier = Modifier.size(28.dp),
                 )
             }
         },
     ) { measurables, constraints ->
         val placeable = measurables.first().measure(constraints.copy(minWidth = 0, minHeight = 0))
         val gap = FAB_GAP.toPx()
+        val show = space > 0.001f || visibility > 0.001f
+        if (!show) {
+            return@Layout layout(0, 0) {}
+        }
+        // Keep the FAB anchored beside the dock pill at the exact gap while the reserved space
+        // expands or collapses so it glides smoothly with the dock without overlapping.
         if (isVertical) {
-            val height = ((placeable.height + gap) * grow).roundToInt()
+            val height = ((placeable.height + gap) * space.coerceIn(0f, 1f)).roundToInt()
             layout(placeable.width, height) {
-                placeable.place(0, height - placeable.height)
+                placeable.place(0, gap.roundToInt())
             }
         } else {
-            val width = ((placeable.width + gap) * grow).roundToInt()
+            val width = ((placeable.width + gap) * space.coerceIn(0f, 1f)).roundToInt()
             layout(width, placeable.height) {
-                placeable.place(width - placeable.width, 0)
+                placeable.place(gap.roundToInt(), 0)
             }
         }
     }
