@@ -22,11 +22,12 @@
 
     <!-- Back disc first: the front one has to sit on top of it. -->
     <path
-        android:fillColor="#BBE2FE"
+        android:fillColor="#2196f3"
         android:pathData="M53.64,57.24 m-21.24,0 a21.24,21.24 0 1,0 42.48,0 a21.24,21.24 0 1,0 -42.48,0 Z" />
 
     <path android:pathData="M53.82,51.66 m-22.14,0 a22.14,22.14 0 1,0 44.28,0 a22.14,22.14 0 1,0 -44.28,0 Z">
-        <aapt:attr xmlns:aapt="http://schemas.android.com/aapt" name="android:fillColor">
+        <aapt:attr xmlns:aapt="http://schemas.android.com/aapt"
+            name="android:fillColor">
             <gradient
                 android:type="linear"
                 android:startX="54"
@@ -34,8 +35,12 @@
                 android:endX="54"
                 android:endY="72.72"
                 android:tileMode="clamp">
-                <item android:offset="0" android:color="#3186FF" />
-                <item android:offset="1" android:color="#949DFF" />
+                <item
+                    android:offset="0"
+                    android:color="#3186FF" />
+                <item
+                    android:offset="1"
+                    android:color="#949DFF" />
             </gradient>
         </aapt:attr>
     </path>

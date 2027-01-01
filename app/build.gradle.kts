@@ -5,11 +5,11 @@ plugins {
 }
 
 android {
-    namespace = "app.materialclock"
+    namespace = "com.valarie.android.clock"
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "app.materialclock"
+        applicationId = "com.valarie.android.clock"
         minSdk = 26
         targetSdk = 36
         versionCode = 1
@@ -130,4 +130,5 @@ dependencies {
     testImplementation(libs.androidx.test.core)
     implementation("androidx.databinding:viewbinding:8.7.3")
     implementation("androidx.core:core-splashscreen:1.0.1")
+    implementation("com.google.ai.edge.litert:litert:2.5.0")
 }

@@ -1,0 +1,49 @@
+package com.valarie.android.clock.ui
+
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import com.valarie.android.clock.core.Stopwatch
+import com.valarie.android.clock.data.ClockSettings
+import com.valarie.android.clock.data.WeekStart
+import com.valarie.android.clock.data.WorldClockSettings
+import com.valarie.android.clock.ui.screens.AlarmsScreen
+import com.valarie.android.clock.ui.screens.StopwatchScreen
+import com.valarie.android.clock.ui.screens.TimersScreen
+import com.valarie.android.clock.ui.screens.WorldClockScreen
+import com.valarie.android.clock.ui.theme.ClockTheme
+import java.time.Duration
+import java.time.ZoneId
+
+@Preview(showBackground = true, name = "Alarms")
+@Composable
+private fun AlarmsPreview() {
+    ClockTheme(ClockSettings().theme) {
+        AlarmsScreen(emptyList(), WeekStart.MONDAY, {}, {}, PaddingValues(16.dp))
+    }
+}
+
+@Preview(showBackground = true, name = "Stopwatch")
+@Composable
+private fun StopwatchPreview() {
+    ClockTheme(ClockSettings().theme) {
+        StopwatchScreen(Stopwatch(), 0L, {}, {}, {}, PaddingValues(16.dp))
+    }
+}
+
+@Preview(showBackground = true, name = "Timer")
+@Composable
+private fun TimerPreview() {
+    ClockTheme(ClockSettings().theme) {
+        TimersScreen(null, Duration.ZERO, 0L, {}, {}, {}, {}, {}, {}, {}, PaddingValues(16.dp))
+    }
+}
+
+@Preview(showBackground = true, name = "World clock")
+@Composable
+private fun WorldClockPreview() {
+    ClockTheme(ClockSettings().theme) {
+        WorldClockScreen(emptyList(), ZoneId.of("UTC"), 0L, WorldClockSettings(), {}, PaddingValues(16.dp))
+    }
+}

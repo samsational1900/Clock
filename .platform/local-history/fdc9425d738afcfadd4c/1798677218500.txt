@@ -1,0 +1,250 @@
+package com.valarie.android.clock.ui.screens
+
+import android.content.Context
+import android.media.AudioAttributes
+import android.media.AudioFormat
+import android.media.AudioManager
+import android.media.AudioTrack
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import kotlin.math.*
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+
+/**
+ * Lightweight synthesized mechanical ratchet tick played as the winder crosses detents.
+ *
+ * Uses two tiny static PCM buffers (minor tick and slightly fuller major tick every 5 units)
+ * so there is zero latency, no external audio asset required, and no overlap lag. Respects the
+ * device ringer mode so muted/vibrate devices stay silent.
+ */
+private class WinderSound(context: Context) {
+    private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+    private val minor = createTickTrack(frequencyHz = 1850.0, durationMs = 13, gain = 0.28)
+    private val major = createTickTrack(frequencyHz = 1220.0, durationMs = 18, gain = 0.42)
+
+    fun playTick(isMajor: Boolean) {
+        if (audioManager?.ringerMode != AudioManager.RINGER_MODE_NORMAL) return
+        val track = if (isMajor) major else minor
+        track ?: return
+        runCatching {
+            if (track.playState == AudioTrack.PLAYSTATE_PLAYING) {
+                track.stop()
+            }
+            track.setPlaybackHeadPosition(0)
+            track.play()
+        }
+    }
+
+    fun release() {
+        runCatching { minor?.release() }
+        runCatching { major?.release() }
+    }
+
+    private fun createTickTrack(frequencyHz: Double, durationMs: Int, gain: Double): AudioTrack? =
+        runCatching {
+            val sampleRate = 22050
+            val count = (sampleRate * durationMs) / 1000
+            val pcm = ShortArray(count)
+            for (i in 0 until count) {
+                val t = i.toDouble() / sampleRate
+                val progress = i.toDouble() / count
+                // Fast mechanical decay with a tiny crisp click transient at the attack.
+                val envelope = exp(-progress * 9.5)
+                val body = sin(2.0 * PI * frequencyHz * t)
+                val transient = if (i < 10) (1.0 - i / 10.0) * 0.6 else 0.0
+                val sample = (body * envelope + transient) * gain
+                pcm[i] = (sample.coerceIn(-1.0, 1.0) * Short.MAX_VALUE).toInt().toShort()
+            }
+            val bufferBytes = pcm.size * 2
+            AudioTrack.Builder()
+                .setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .build(),
+                )
+                .setAudioFormat(
+                    AudioFormat.Builder()
+                        .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                        .setSampleRate(sampleRate)
+                        .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                        .build(),
+                )
+                .setBufferSizeInBytes(bufferBytes)
+                .setTransferMode(AudioTrack.MODE_STATIC)
+                .build()
+                .apply { write(pcm, 0, pcm.size) }
+        }.getOrNull()
+}
+
+/**
+ * A spring-wound timer's dial: the disc seen **edge-on**, wearing M3 Expressive's slider anatomy.
+ */
+@Composable
+fun Winder(
+    value: Int,
+    range: IntRange,
+    onValueChange: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    height: Dp = 76.dp,
+    stepRadians: Float = 0.080f,
+    majorEvery: Int = 5,
+) {
+    val snapSpec = remember {
+        spring<Float>(dampingRatio = 0.58f, stiffness = Spring.StiffnessHigh)
+    }
+    val scope = rememberCoroutineScope()
+    val accent = MaterialTheme.colorScheme.primary
+    val ridge = MaterialTheme.colorScheme.onSurfaceVariant
+    val track = MaterialTheme.colorScheme.surfaceContainerHighest
+    val onChange by rememberUpdatedState(onValueChange)
+    val haptics = LocalHapticFeedback.current
+    val context = LocalContext.current
+    val sound = remember(context) { WinderSound(context) }
+
+    DisposableEffect(sound) {
+        onDispose { sound.release() }
+    }
+
+    var pos by remember { mutableFloatStateOf(value.toFloat()) }
+    var emitted by remember { mutableIntStateOf(value) }
+    var snapJob by remember { mutableStateOf<Job?>(null) }
+
+    if (value != emitted && abs(pos - value) > 0.5f) {
+        pos = value.toFloat()
+        emitted = value
+    }
+
+    fun settleToNearest() {
+        val targetInt = pos.roundToInt().coerceIn(range.first, range.last)
+        val target = targetInt.toFloat()
+        if (targetInt != emitted) {
+            emitted = targetInt
+            sound.playTick(targetInt % majorEvery == 0)
+            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            onChange(emitted)
+        }
+        snapJob?.cancel()
+        snapJob = scope.launch {
+            animate(initialValue = pos, targetValue = target, animationSpec = snapSpec) { v, _ ->
+                pos = v
+            }
+        }
+    }
+
+    Canvas(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(height)
+            .semantics {
+                contentDescription = "Winder"
+                progressBarRangeInfo = ProgressBarRangeInfo(
+                    current = value.toFloat(),
+                    range = range.first.toFloat()..range.last.toFloat(),
+                    steps = range.last - range.first,
+                )
+            }
+            .pointerInput(range, majorEvery) {
+                detectHorizontalDragGestures(
+                    onDragStart = {
+                        snapJob?.cancel()
+                    },
+                    onDragEnd = {
+                        settleToNearest()
+                    },
+                    onDragCancel = {
+                        settleToNearest()
+                    },
+                ) { change, dx ->
+                    change.consume()
+                    val delta = -(dx / (size.width / 2f)) / stepRadians
+                    pos = (pos + delta).coerceIn(range.first.toFloat(), range.last.toFloat())
+                    val rounded = pos.roundToInt()
+                    if (rounded != emitted) {
+                        emitted = rounded
+                        sound.playTick(rounded % majorEvery == 0)
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onChange(rounded)
+                    }
+                }
+            },
+    ) {
+        // Magnetic detent curve: smoothly hugs whole-minute ticks and snaps briskly across midpoints.
+        val nearest = pos.roundToInt()
+        val frac = pos - nearest
+        val detentFrac = frac - 0.58f * sin(2f * PI.toFloat() * frac) / (2f * PI.toFloat())
+        val displayPos = (nearest + detentFrac).coerceIn(range.first.toFloat(), range.last.toFloat())
+
+        val cx = size.width / 2f
+        val cy = size.height / 2f
+        val r = size.width / 2f
+        val trackH = size.height
+        val corner = 18.dp.toPx()
+        val ridgeLen = trackH * 0.68f
+
+        drawRoundRect(
+            color = track,
+            topLeft = Offset(0f, cy - trackH / 2f),
+            size = Size(size.width, trackH),
+            cornerRadius = CornerRadius(corner),
+        )
+        val halfTurn = (PI / 2 / stepRadians).toInt()
+        val selectRange = stepRadians * 1.6f
+
+        for (i in -halfTurn..halfTurn) {
+            val unit = displayPos.roundToInt() + i
+            val theta = (unit - displayPos) * stepRadians
+            val depth = cos(theta)
+            if (depth <= 0.02f) continue
+
+            val x = cx + r * sin(theta)
+            val inRange = unit >= range.first && unit <= range.last
+            val major = unit % majorEvery == 0 && inRange
+
+            val t = (1f - (abs(theta) / selectRange)).coerceIn(0f, 1f)
+            val sel = t * t * (3f - 2f * t)
+
+            val baseAlpha = ((if (major) 0.34f else 0.14f) + 0.66f * depth * depth) *
+                (if (inRange) 1f else 0.22f)
+            val h = ridgeLen * (1f + 0.22f * sel)
+            val w = (6.4f * (0.26f + 0.74f * depth)) * (1f + 1.05f * sel)
+            val color = lerp(
+                (if (major) accent else ridge).copy(alpha = baseAlpha.coerceIn(0f, 1f)),
+                accent,
+                sel,
+            )
+
+            drawLine(
+                color = color,
+                start = Offset(x, cy - h / 2f),
+                end = Offset(x, cy + h / 2f),
+                strokeWidth = w,
+                cap = StrokeCap.Round,
+            )
+        }
+    }
+}

@@ -1,3 +1,3 @@
 #v2
 0
-/storage/emulated/0/Android/data/com.tyron.code/files/codeassist/projects/clock/app/src/main/AndroidManifest.xml	0	0	text
+/storage/emulated/0/Android/data/com.tyron.code/files/codeassist/projects/clock/app/src/main/java/com/valarie/android/clock/ui/screens/WorldClockScreen.kt	15743	360	text

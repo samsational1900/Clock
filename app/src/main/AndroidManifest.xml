@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    tools:replace="android:versionName">
 
     <!--
       Nothing here reaches the network, and there is no INTERNET permission: everything the app
@@ -11,6 +13,11 @@
       USE_EXACT_ALARM existed; above that the capped one is inert and the app never asks for
       anything.
     -->
+    <!-- Live weather readout and optional foreground World Clock location lookup. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-permission
         android:name="android.permission.SCHEDULE_EXACT_ALARM"
